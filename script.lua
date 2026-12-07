@@ -25,7 +25,7 @@ local LICENSE = {
 	Admin   = "/api/licenses/admin",
 	Beat    = "/api/licenses/heartbeat",
 	Product = "top-store-v3",
-	Version = "3.2.0",
+	Version = "3.2.1",
 	Grace   = 12 * 60 * 60,
 	StorePage = "https://top-store-1.ai.studio/licenses",
 }
@@ -54,7 +54,6 @@ local function getHRP() local c=getChar(); return c and c:FindFirstChild("Humano
 local function getHum() local c=getChar(); return c and c:FindFirstChildOfClass("Humanoid") end
 local function bindName(b) if b.t=="Mouse" then return ({[Enum.UserInputType.MouseButton1]="LMB",[Enum.UserInputType.MouseButton2]="RMB",[Enum.UserInputType.MouseButton3]="MMB"})[b.v] or "MB" end return b.v.Name end
 local function matches(i,b) if b.t=="Key" then return i.KeyCode==b.v end return i.UserInputType==b.v end
-local function fmt(n) local s=tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse() return (s:gsub("^,","")) end
 
 local running, licensed, isAdmin, aimHeld = true, false, false, false
 local startFly, stopFly, unload
@@ -399,7 +398,6 @@ local function switch(n)
 	for name,b in pairs(tabs) do
 		b.BackgroundColor3 = (name==n) and C.accent or C.card
 		b.TextColor3 = (name==n) and Color3.new(1,1,1) or C.sub
-		b.TextTransparency = 0
 	end
 end
 
@@ -680,7 +678,6 @@ button(P.Admin,"إنشاء كود",function()
 	createMsg.TextColor3 = C.ok
 	createMsg.Text = "تم إنشاء الكود ونسخه ✓"
 	loadList(); loadStats()
-	-- محاولة مزامنة مع السيرفر (اختياري)
 	task.spawn(function()
 		local r = post(LICENSE.Admin.."/create", {adminKey=ADMIN_KEY, product=LICENSE.Product, durationSeconds=secs, code=code})
 		if r and r.code == 200 then
@@ -877,7 +874,6 @@ end)
 
 --===================== AIM ==========================================
 local locked, lockUntil = nil, 0
-local camIgnored = 0
 local function partOf(m) return m:FindFirstChild(Config.Part) or m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart end
 
 local function candidates()
@@ -940,9 +936,10 @@ local function bestTarget()
 end
 
 local aimBind="V3Aim"..tostring(math.random(1,999999))
-RunService:BindToRenderStep(aimBind, Enum.RenderPriority.Camera.Value + 1000, function(dt)
+RunService:BindToRenderStep(aimBind, Enum.RenderPriority.Last.Value, function(dt)
 	if not running or not licensed then return end
 	local cam=workspace.CurrentCamera; if not cam then return end
+
 	if circle then
 		circle.Visible=Config.Aim and Config.Circle
 		circle.Position=Vector2.new(cam.ViewportSize.X/2,cam.ViewportSize.Y/2)
@@ -950,29 +947,38 @@ RunService:BindToRenderStep(aimBind, Enum.RenderPriority.Camera.Value + 1000, fu
 		circle.Color=C.accent
 	end
 	if not (Config.Aim and (Config.Mode=="Always" or aimHeld)) then return end
-	local part=bestTarget()
+
+	local char = getChar()
+	local tool = char and char:FindFirstChildOfClass("Tool")
+	local part = bestTarget()
+
 	if not part then
 		if status then status.Text="Target: —"; status.TextColor3=C.sub end
 		fstatus.Text="● aim · no target"
 		return
 	end
+
 	if circle then circle.Color=C.bad end
 	if status then status.Text="Target: "..(part.Parent and part.Parent.Name or "—"); status.TextColor3=C.ok end
 	fstatus.Text="● locked · "..(part.Parent and part.Parent.Name or "")
 
-	local pos=part.Position
-	if Config.Pred>0 then pos=pos+part.AssemblyLinearVelocity*Config.Pred end
-	local goal=CFrame.lookAt(cam.CFrame.Position,pos)
-	local a=math.clamp(1-math.exp(-Config.Speed*dt),0,1)
-	local before=cam.CFrame.Rotation
-	cam.CFrame=cam.CFrame:Lerp(goal,a)
-	if (cam.CFrame.Rotation.LookVector-before.LookVector).Magnitude < 0.0005 then
-		camIgnored += 1
-	end
-	local useMouse = (Config.Method=="Mouse") or (Config.Method=="Auto" and camIgnored > 40)
-	if useMouse and mousemoverel then
-		local sp=cam:WorldToViewportPoint(pos)
-		mousemoverel((sp.X-cam.ViewportSize.X/2)*Config.Sens*0.45,(sp.Y-cam.ViewportSize.Y/2)*Config.Sens*0.45)
+	local pos = part.Position
+	if Config.Pred > 0 then pos = pos + part.AssemblyLinearVelocity * Config.Pred end
+
+	-- تسريع بسيط أثناء تجهيز السلاح حتى لا يتأخر اللحاق
+	local speed = Config.Speed * (tool and 1.25 or 1)
+	local goal = CFrame.lookAt(cam.CFrame.Position, pos)
+	local a = math.clamp(1 - math.exp(-speed * dt), 0, 1)
+	cam.CFrame = cam.CFrame:Lerp(goal, a)
+
+	-- لو الكاميرا مقفولة (أول شخص / تصويب السلاح) نضيف دفعة ماوس كتأكيد
+	local lockedMouse = (UIS.MouseBehavior == Enum.MouseBehavior.LockCenter)
+	local wantMouse = (Config.Method == "Mouse") or (Config.Method == "Auto" and lockedMouse)
+	if wantMouse and mousemoverel then
+		local sp = cam:WorldToViewportPoint(pos)
+		local f = tool and 0.55 or 0.35
+		mousemoverel((sp.X - cam.ViewportSize.X/2) * Config.Sens * f, (sp.Y - cam.ViewportSize.Y/2) * Config.Sens * f)
+		if status then status.Text = "Target (mouse): "..(part.Parent and part.Parent.Name or "—") end
 	end
 end)
 
