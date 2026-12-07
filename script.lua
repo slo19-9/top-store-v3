@@ -1,6 +1,6 @@
 --===================================================================
 --  TOP STORE V3 · VENICE  |  NEON EDITION
---  Base: https://top-store-1.ai.studio
+--  Place: ARABSPIN (88333682244532)  ·  Base: https://top-store-1.ai.studio
 --===================================================================
 local Players      = game:GetService("Players")
 local RunService   = game:GetService("RunService")
@@ -9,12 +9,54 @@ local HttpService  = game:GetService("HttpService")
 local TweenService = game:GetService("TweenService")
 local Lighting     = game:GetService("Lighting")
 local VIM          = game:GetService("VirtualInputManager")
+local TS           = game:GetService("TeleportService")
 
 local LP   = Players.LocalPlayer
 local HOST = (gethui and gethui()) or game:GetService("CoreGui")
 for _,n in ipairs({"TopStoreV3","TopStoreV3Menu","TopStoreV3ESP"}) do
 	local o = HOST:FindFirstChild(n)
 	if o then o:Destroy() end
+end
+
+local PLACE_ID = 88333682244532
+
+if game.PlaceId ~= PLACE_ID then
+	local g = Instance.new("ScreenGui")
+	g.Name = "TopStoreWrongPlace"
+	g.IgnoreGuiInset = true
+	g.Parent = HOST
+	local f = Instance.new("Frame")
+	f.Size = UDim2.fromOffset(370,156)
+	f.Position = UDim2.new(0.5,0,0.5,0)
+	f.AnchorPoint = Vector2.new(0.5,0.5)
+	f.BackgroundColor3 = Color3.fromRGB(7,6,12)
+	f.BorderSizePixel = 0
+	f.Parent = g
+	local cr = Instance.new("UICorner"); cr.CornerRadius = UDim.new(0,14); cr.Parent = f
+	local st = Instance.new("UIStroke"); st.Color = Color3.fromRGB(168,85,247); st.Thickness = 1.5; st.Parent = f
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.new(1,-30,0,64)
+	t.Position = UDim2.fromOffset(15,16)
+	t.BackgroundTransparency = 1
+	t.Font = Enum.Font.GothamBold
+	t.TextSize = 14
+	t.TextWrapped = true
+	t.TextColor3 = Color3.fromRGB(240,236,250)
+	t.Text = "TOP STORE V3 يعمل فقط داخل ARABSPIN\nأنت الآن في لعبة أخرى."
+	t.Parent = f
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(1,-30,0,40)
+	b.Position = UDim2.fromOffset(15,96)
+	b.BackgroundColor3 = Color3.fromRGB(168,85,247)
+	b.BorderSizePixel = 0
+	b.Font = Enum.Font.GothamBlack
+	b.TextSize = 13
+	b.TextColor3 = Color3.new(1,1,1)
+	b.Text = "JOIN ARABSPIN"
+	b.Parent = f
+	local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0,10); bc.Parent = b
+	b.MouseButton1Click:Connect(function() TS:Teleport(PLACE_ID) end)
+	return
 end
 
 local ADMIN_KEY = "admintopstore987"
@@ -25,7 +67,7 @@ local LICENSE = {
 	Admin   = "/api/licenses/admin",
 	Beat    = "/api/licenses/heartbeat",
 	Product = "top-store-v3",
-	Version = "3.2.1",
+	Version = "3.3.0",
 	Grace   = 12 * 60 * 60,
 	StorePage = "https://top-store-1.ai.studio/licenses",
 }
@@ -42,8 +84,8 @@ local C = {
 local Config = {
 	MenuKey={t="Key",v=Enum.KeyCode.F1}, AimKey={t="Key",v=Enum.KeyCode.E},
 	Aim=false, Mode="Hold", Method="Auto", FOV=150, Speed=20, Sens=1,
-	Part="Head", TeamCheck=true, WallCheck=false, NPCAim=true, Pred=0.08,
-	Circle=true, MaxDist=900,
+	Part="Head", TeamCheck=true, WallCheck=false, NPCAim=true, Pred=0.10,
+	Circle=true, MaxDist=900, ForceLock=true, Gain=0.55,
 	ESPPlayers=false, ESPNPCs=false, Box=true, Name=true, HP=true, Dist=true, Glow=true,
 	Speed=16, SpeedOn=false, JumpPower=50, InfJump=false, Fly=false, NoClip=false, AntiAFK=true,
 }
@@ -536,10 +578,12 @@ keybind(P.Aim,"Aim Key",Config.AimKey,function(b) Config.AimKey=b end)
 dropdown(P.Aim,"Activation",{"Hold","Toggle","Always"},"Hold",function(v) Config.Mode=v end)
 dropdown(P.Aim,"Method",{"Auto","Camera","Mouse"},"Auto",function(v) Config.Method=v end)
 dropdown(P.Aim,"Target Part",{"Head","HumanoidRootPart","UpperTorso"},"Head",function(v) Config.Part=v end)
-section(P.Aim,"Tuning")
-slider(P.Aim,"FOV Radius",20,500,150,0,function(v) Config.FOV=v end)
+section(P.Aim,"Tracking")
+toggle(P.Aim,"Force Mouse Lock (تتبّع)",true,function(v) Config.ForceLock=v end)
+slider(P.Aim,"Track Gain",0.1,1.5,0.55,2,function(v) Config.Gain=v end)
+slider(P.Aim,"Prediction",0,0.4,0.10,2,function(v) Config.Pred=v end)
 slider(P.Aim,"Follow Speed",2,60,20,0,function(v) Config.Speed=v end)
-slider(P.Aim,"Prediction",0,0.3,0.08,2,function(v) Config.Pred=v end)
+slider(P.Aim,"FOV Radius",20,500,150,0,function(v) Config.FOV=v end)
 slider(P.Aim,"Mouse Sens",0.2,3,1,2,function(v) Config.Sens=v end)
 slider(P.Aim,"Max Distance",50,2500,900,0,function(v) Config.MaxDist=v end)
 section(P.Aim,"Filters")
@@ -578,6 +622,7 @@ button(P.TP,"Teleport to Mouse",function()
 	local hit=workspace:Raycast(ray.Origin,ray.Direction*3000,rp)
 	if hrp and hit then hrp.CFrame=CFrame.new(hit.Position+Vector3.new(0,4,0)) end
 end)
+button(P.TP,"Rejoin ARABSPIN",function() TS:Teleport(PLACE_ID) end)
 
 section(P.World,"Lighting")
 toggle(P.World,"Fullbright",false,function(v)
@@ -588,7 +633,7 @@ slider(P.World,"Time of Day",0,24,14,0,function(v) Lighting.ClockTime=v end)
 button(P.World,"Remove Fog",function() Lighting.FogEnd=1e5; Lighting.FogStart=0 end)
 
 section(P.Console,"Commands")
-inst("TextLabel",{Size=UDim2.new(1,0,0,34),BackgroundTransparency=1,Font=Enum.Font.Code,TextSize=11,TextColor3=C.sub,TextWrapped=true,Text="speed 60 · jump 120 · fly · noclip · esp on · aim on · tp spawn · tp mouse · bright · respawn · unload",Parent=P.Console})
+inst("TextLabel",{Size=UDim2.new(1,0,0,34),BackgroundTransparency=1,Font=Enum.Font.Code,TextSize=11,TextColor3=C.sub,TextWrapped=true,Text="speed 60 · jump 120 · fly · noclip · esp on · aim on · tp spawn · tp mouse · bright · respawn · rejoin · unload",Parent=P.Console})
 local cmdBox = textbox(P.Console,"type a command…",function(txt) runCommand(txt) end)
 local logLabel = inst("TextLabel",{Size=UDim2.new(1,0,0,120),BackgroundTransparency=1,Font=Enum.Font.Code,TextSize=11,TextColor3=C.accent2,TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left,Text="",Parent=P.Console})
 
@@ -597,6 +642,7 @@ inst("TextLabel",{Size=UDim2.new(1,0,0,30),BackgroundColor3=C.panel,BorderSizePi
 inst("UICorner",{CornerRadius=UDim.new(0,9)},P.Settings.LicInfo)
 button(P.Settings,"Re-verify",function() task.spawn(function() local ok,msg = verify(Lic.key,true); fstatus.Text="● "..tostring(msg) end) end)
 button(P.Settings,"Change key",function() lwin.Visible=true end)
+button(P.Settings,"Rejoin ARABSPIN",function() TS:Teleport(PLACE_ID) end)
 section(P.Settings,"Menu")
 keybind(P.Settings,"Menu Key",Config.MenuKey,function(b) Config.MenuKey=b end)
 slider(P.Settings,"Transparency",0,0.6,0,2,function(v) win.BackgroundTransparency=v end)
@@ -872,9 +918,27 @@ Players.PlayerAdded:Connect(function(p)
 	p.CharacterAdded:Connect(function(c) task.wait(0.8); if Config.ESPPlayers then createESP(c,true) end end)
 end)
 
---===================== AIM ==========================================
+--===================== AIM (تتبّع كامل) =============================
 local locked, lockUntil = nil, 0
+local lockHeld = false
+
 local function partOf(m) return m:FindFirstChild(Config.Part) or m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart end
+
+local function ensureLock()
+	if not Config.ForceLock then return end
+	pcall(function()
+		if UIS.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
+			UIS.MouseBehavior = Enum.MouseBehavior.LockCenter
+			lockHeld = true
+		end
+	end)
+end
+local function releaseLock()
+	if lockHeld then
+		lockHeld = false
+		pcall(function() UIS.MouseBehavior = Enum.MouseBehavior.Default end)
+	end
+end
 
 local function candidates()
 	local l={}
@@ -905,15 +969,17 @@ local function bestTarget()
 	local cam=workspace.CurrentCamera; if not cam then return end
 	local ctr=Vector2.new(cam.ViewportSize.X/2,cam.ViewportSize.Y/2)
 	local my=getHRP() and getHRP().Position or cam.CFrame.Position
+
 	if locked and locked.Parent and lockUntil>os.clock() then
 		local h=locked:FindFirstChildOfClass("Humanoid")
 		local part=partOf(locked)
 		if h and h.Health>0 and part and (part.Position-my).Magnitude<Config.MaxDist then
 			local d=screenOf(part,cam,ctr)
-			if d and d<=Config.FOV*1.4 then return part end
+			if d and d<=Config.FOV*1.6 then return part end
 		end
 		locked=nil
 	end
+
 	local best,bd,bm
 	for _,m in ipairs(candidates()) do
 		local part=partOf(m)
@@ -931,7 +997,7 @@ local function bestTarget()
 			end
 		end
 	end
-	if bm then locked, lockUntil = bm, os.clock()+2 end
+	if bm then locked, lockUntil = bm, os.clock()+3 end
 	return best
 end
 
@@ -939,14 +1005,19 @@ local aimBind="V3Aim"..tostring(math.random(1,999999))
 RunService:BindToRenderStep(aimBind, Enum.RenderPriority.Last.Value, function(dt)
 	if not running or not licensed then return end
 	local cam=workspace.CurrentCamera; if not cam then return end
+	local vp=cam.ViewportSize
 
 	if circle then
 		circle.Visible=Config.Aim and Config.Circle
-		circle.Position=Vector2.new(cam.ViewportSize.X/2,cam.ViewportSize.Y/2)
+		circle.Position=Vector2.new(vp.X/2,vp.Y/2)
 		circle.Radius=Config.FOV
 		circle.Color=C.accent
 	end
-	if not (Config.Aim and (Config.Mode=="Always" or aimHeld)) then return end
+
+	if not (Config.Aim and (Config.Mode=="Always" or aimHeld)) then
+		releaseLock()
+		return
+	end
 
 	local char = getChar()
 	local tool = char and char:FindFirstChildOfClass("Tool")
@@ -955,30 +1026,35 @@ RunService:BindToRenderStep(aimBind, Enum.RenderPriority.Last.Value, function(dt
 	if not part then
 		if status then status.Text="Target: —"; status.TextColor3=C.sub end
 		fstatus.Text="● aim · no target"
+		releaseLock()
 		return
 	end
 
+	ensureLock()
 	if circle then circle.Color=C.bad end
 	if status then status.Text="Target: "..(part.Parent and part.Parent.Name or "—"); status.TextColor3=C.ok end
-	fstatus.Text="● locked · "..(part.Parent and part.Parent.Name or "")
+	fstatus.Text="● tracking · "..(part.Parent and part.Parent.Name or "")
 
+	-- الهدف بمكانه الحالي + توقع حركته
 	local pos = part.Position
 	if Config.Pred > 0 then pos = pos + part.AssemblyLinearVelocity * Config.Pred end
 
-	-- تسريع بسيط أثناء تجهيز السلاح حتى لا يتأخر اللحاق
-	local speed = Config.Speed * (tool and 1.25 or 1)
-	local goal = CFrame.lookAt(cam.CFrame.Position, pos)
-	local a = math.clamp(1 - math.exp(-speed * dt), 0, 1)
-	cam.CFrame = cam.CFrame:Lerp(goal, a)
+	-- 1) دفع الماوس (يتغلّب على كاميرا اللعبة ويلحقه أثناء الحركة)
+	local sp = cam:WorldToViewportPoint(pos)
+	if mousemoverel and sp.Z > 0 then
+		local dx = sp.X - vp.X/2
+		local dy = sp.Y - vp.Y/2
+		dx = math.clamp(dx, -260, 260)
+		dy = math.clamp(dy, -260, 260)
+		local gain = Config.Gain * Config.Sens * (tool and 1.15 or 1)
+		mousemoverel(dx * gain, dy * gain)
+	end
 
-	-- لو الكاميرا مقفولة (أول شخص / تصويب السلاح) نضيف دفعة ماوس كتأكيد
-	local lockedMouse = (UIS.MouseBehavior == Enum.MouseBehavior.LockCenter)
-	local wantMouse = (Config.Method == "Mouse") or (Config.Method == "Auto" and lockedMouse)
-	if wantMouse and mousemoverel then
-		local sp = cam:WorldToViewportPoint(pos)
-		local f = tool and 0.55 or 0.35
-		mousemoverel((sp.X - cam.ViewportSize.X/2) * Config.Sens * f, (sp.Y - cam.ViewportSize.Y/2) * Config.Sens * f)
-		if status then status.Text = "Target (mouse): "..(part.Parent and part.Parent.Name or "—") end
+	-- 2) كتابة الكاميرا كتأكيد (آخر أولوية، بعد كل سكربتات اللعبة)
+	if Config.Method ~= "Mouse" then
+		local goal = CFrame.lookAt(cam.CFrame.Position, pos)
+		local speed = Config.Speed * (tool and 1.3 or 1)
+		cam.CFrame = cam.CFrame:Lerp(goal, math.clamp(1 - math.exp(-speed * dt), 0, 1))
 	end
 end)
 
@@ -1031,6 +1107,7 @@ function runCommand(raw)
 	elseif cmd=="aim" then Config.Aim=(arg=="on"); say("aim "..arg)
 	elseif cmd=="bright" then Lighting.Brightness=3; Lighting.ClockTime=14; Lighting.FogEnd=1e5; say("bright")
 	elseif cmd=="respawn" then local h=getHum(); if h then h.Health=0 end; say("respawn")
+	elseif cmd=="rejoin" then TS:Teleport(PLACE_ID)
 	elseif cmd=="unload" then unload()
 	else say("unknown "..cmd) end
 end
@@ -1147,6 +1224,7 @@ function unload()
 	pcall(function() RunService:UnbindFromRenderStep(espBind) end)
 	if circle then pcall(function() circle:Remove() end) end
 	clearESP()
+	releaseLock()
 	pcall(function() gui:Destroy() end)
 	pcall(function() lgui:Destroy() end)
 	pcall(function() espGui:Destroy() end)
