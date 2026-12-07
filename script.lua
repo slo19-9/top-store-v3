@@ -1,5 +1,5 @@
 --===================================================================
---  TOP STORE V3 · VENICE        |  Licensed + Admin
+--  TOP STORE V3 · VENICE  |  NEON EDITION
 --  Base: https://top-store-1.ai.studio
 --===================================================================
 local Players      = game:GetService("Players")
@@ -9,13 +9,13 @@ local HttpService  = game:GetService("HttpService")
 local TweenService = game:GetService("TweenService")
 local Lighting     = game:GetService("Lighting")
 local VIM          = game:GetService("VirtualInputManager")
-local TS           = game:GetService("TeleportService")
 
 local LP   = Players.LocalPlayer
 local HOST = (gethui and gethui()) or game:GetService("CoreGui")
-if HOST:FindFirstChild("TopStoreV3") then HOST.TopStoreV3:Destroy() end
-if HOST:FindFirstChild("TopStoreV3Menu") then HOST.TopStoreV3Menu:Destroy() end
-if HOST:FindFirstChild("TopStoreV3ESP") then HOST.TopStoreV3ESP:Destroy() end
+for _,n in ipairs({"TopStoreV3","TopStoreV3Menu","TopStoreV3ESP"}) do
+	local o = HOST:FindFirstChild(n)
+	if o then o:Destroy() end
+end
 
 local ADMIN_KEY = "admintopstore987"
 
@@ -25,19 +25,18 @@ local LICENSE = {
 	Admin   = "/api/licenses/admin",
 	Beat    = "/api/licenses/heartbeat",
 	Product = "top-store-v3",
-	Version = "3.1.0",
+	Version = "3.2.0",
 	Grace   = 12 * 60 * 60,
 	StorePage = "https://top-store-1.ai.studio/licenses",
 }
 
--- ألوان نيون غير كلاسيكية
 local C = {
-	bg=Color3.fromRGB(9,7,14), panel=Color3.fromRGB(16,12,24), card=Color3.fromRGB(25,19,36),
-	card2=Color3.fromRGB(33,25,48), line=Color3.fromRGB(56,42,80),
-	accent=Color3.fromRGB(168,85,247), accent2=Color3.fromRGB(34,211,238),
-	text=Color3.fromRGB(240,236,250), sub=Color3.fromRGB(160,146,190),
-	off=Color3.fromRGB(52,40,72), ok=Color3.fromRGB(52,211,153), bad=Color3.fromRGB(251,113,133),
-	warn=Color3.fromRGB(253,224,71), gold=Color3.fromRGB(250,204,21),
+	bg=Color3.fromRGB(7,6,12), panel=Color3.fromRGB(14,10,22), card=Color3.fromRGB(24,17,36),
+	card2=Color3.fromRGB(34,24,50), line=Color3.fromRGB(58,42,86),
+	accent=Color3.fromRGB(168,85,247), accent2=Color3.fromRGB(34,211,238), hot=Color3.fromRGB(236,72,153),
+	text=Color3.fromRGB(243,239,252), sub=Color3.fromRGB(158,142,192),
+	off=Color3.fromRGB(52,38,74), ok=Color3.fromRGB(52,211,153), bad=Color3.fromRGB(251,113,133),
+	warn=Color3.fromRGB(253,224,71), gold=Color3.fromRGB(251,191,36),
 }
 
 local Config = {
@@ -55,12 +54,12 @@ local function getHRP() local c=getChar(); return c and c:FindFirstChild("Humano
 local function getHum() local c=getChar(); return c and c:FindFirstChildOfClass("Humanoid") end
 local function bindName(b) if b.t=="Mouse" then return ({[Enum.UserInputType.MouseButton1]="LMB",[Enum.UserInputType.MouseButton2]="RMB",[Enum.UserInputType.MouseButton3]="MMB"})[b.v] or "MB" end return b.v.Name end
 local function matches(i,b) if b.t=="Key" then return i.KeyCode==b.v end return i.UserInputType==b.v end
-local function fmt(n) return tostring(n):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","") end
+local function fmt(n) local s=tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse() return (s:gsub("^,","")) end
 
 local running, licensed, isAdmin, aimHeld = true, false, false, false
 local startFly, stopFly, unload
 
---===================== ملفات + معرّف التثبيت ========================
+--===================== ملفات ========================================
 local DIR = "TopStoreV3"
 local hasFS = pcall(function() if not isfolder(DIR) then makefolder(DIR) end end)
 local function readF(n)
@@ -78,23 +77,35 @@ local function hex(n) local s="" for _=1,n do s=s..string.format("%x",math.rando
 
 local storageOk = false
 if hasFS then storageOk = writeF("probe.tmp","ok") end
-
 local INSTALL_ID = storageOk and readF("install.id") or nil
 if not INSTALL_ID or #INSTALL_ID < 16 then
 	local fresh = hex(32)
 	if storageOk and not writeF("install.id", fresh) then storageOk = false end
 	INSTALL_ID = fresh
 end
-
 local HWID = ""
 pcall(function() if gethwid then HWID = gethwid() end end)
 local HTTP = request or (syn and syn.request) or http_request or (fluxus and fluxus.request)
 
+--===================== مخزن أكواد محلي ==============================
+local localKeys = {}
+local function loadLocalKeys()
+	local raw = readF("local_keys.json")
+	if not raw then return end
+	local ok,t = pcall(HttpService.JSONDecode, HttpService, raw)
+	if ok and type(t)=="table" then localKeys = t end
+end
+local function saveLocalKeys()
+	writeF("local_keys.json", HttpService:JSONEncode(localKeys))
+end
+local function genCode() return "TS-"..string.upper(hex(4)).."-"..string.upper(hex(4)).."-"..string.upper(hex(4)) end
+loadLocalKeys()
+
 --===================== محرّك الترخيص ================================
-local Lic = { key=nil, status="none", reason="", expires=nil, lastOk=0, busy=false }
+local Lic = { key=nil, status="none", expires=nil, lastOk=0, busy=false }
 
 local function saveState()
-	writeF("license.json", HttpService:JSONEncode({key=Lic.key,status=Lic.status,expires=Lic.expires,lastOk=Lic.lastOk,install=INSTALL_ID}))
+	writeF("license.json", HttpService:JSONEncode({key=Lic.key,status=Lic.status,expires=Lic.expires,lastOk=Lic.lastOk}))
 end
 local function loadState()
 	local raw = readF("license.json")
@@ -112,12 +123,10 @@ end
 
 local STATUS_ALIAS = {
 	valid="valid", ok="valid", success="valid", active="valid", licensed="valid", activated="valid",
-	used="used", ["in-use"]="used", in_use="used", inuse="used", bound="used", already_used="used",
-	device_mismatch="used", wrong_device="used", max_activations="used", limit_reached="used", conflict="used",
-	expired="expired", expiry="expired", out_of_date="expired",
+	used="used", ["in-use"]="used", in_use="used", bound="used", already_used="used", conflict="used",
+	expired="expired", expiry="expired",
 	cancelled="cancelled", canceled="cancelled", revoked="cancelled", disabled="cancelled",
-	suspended="cancelled", banned="cancelled", inactive="cancelled", terminated="cancelled",
-	invalid="invalid", not_found="invalid", unknown="invalid", missing="invalid", bad_key="invalid",
+	invalid="invalid", not_found="invalid", unknown="invalid",
 }
 local function normState(s)
 	s = string.lower(tostring(s or ""))
@@ -126,161 +135,236 @@ local function normState(s)
 end
 
 local function classify(code, j, msg)
-	j = type(j) == "table" and j or {}
+	j = type(j)=="table" and j or {}
 	local explicit
-	for _, f in ipairs({"status","state","result","reason_code","error_code","code"}) do
-		local v = j[f]
-		if v ~= nil and type(v) ~= "table" then
-			local s = STATUS_ALIAS[normState(v)]
-			if s then explicit = s; break end
+	for _,f in ipairs({"status","state","result","reason_code","error_code","code"}) do
+		local v=j[f]
+		if v~=nil and type(v)~="table" then
+			local s=STATUS_ALIAS[normState(v)]
+			if s then explicit=s; break end
 		end
 	end
 	if explicit then
-		if explicit == "valid" then return (j.valid == false) and "invalid" or "valid" end
+		if explicit=="valid" then return (j.valid==false) and "invalid" or "valid" end
 		return explicit
 	end
 	if j.valid == true then return "valid" end
-	local m = normState(msg)
-	if m:find("another") or m:find("device") or m:find("hwid") or m:find("already") or m:find("in_use") then return "used" end
+	local m=normState(msg)
+	if m:find("another") or m:find("device") or m:find("already") or m:find("in_use") then return "used" end
 	if m:find("expire") then return "expired" end
-	if m:find("cancel") or m:find("revok") or m:find("disable") or m:find("suspend") then return "cancelled" end
-	if code == 409 or code == 423 then return "used" end
-	if code == 410 then return "expired" end
-	if code == 403 then return "cancelled" end
-	if code == 401 or code == 404 or code == 422 then return "invalid" end
-	if code >= 500 then return "network" end
+	if m:find("cancel") or m:find("revok") or m:find("disable") then return "cancelled" end
+	if code==409 or code==423 then return "used" end
+	if code==410 then return "expired" end
+	if code==403 then return "cancelled" end
+	if code==401 or code==404 or code==422 then return "invalid" end
+	if code>=500 then return "network" end
 	return "invalid"
 end
 
 local function post(path, tbl)
 	local res
 	pcall(function()
-		res = HTTP({
-			Url = LICENSE.Base .. path,
-			Method = "POST",
-			Headers = {["Content-Type"]="application/json",["Accept"]="application/json"},
-			Body = HttpService:JSONEncode(tbl),
-		})
+		res = HTTP({Url=LICENSE.Base..path,Method="POST",
+			Headers={["Content-Type"]="application/json",["Accept"]="application/json"},
+			Body=HttpService:JSONEncode(tbl)})
 	end)
 	if not res then return nil end
 	local j
 	pcall(function() j = HttpService:JSONDecode(res.Body or "") end)
-	return { code = tonumber(res.StatusCode) or 0, body = type(j)=="table" and j or {} }
+	return { code = tonumber(res.StatusCode) or 0, body = type(j)=="table" and j or {}, raw = res.Body }
+end
+
+local function findLocal(key)
+	for i,e in ipairs(localKeys) do
+		if e.code == key then return i,e end
+	end
+end
+
+local function evalLocal(entry)
+	if entry.status == "cancelled" then return "cancelled" end
+	if entry.expires and entry.expires > 0 and entry.expires < os.time() then return "expired" end
+	if entry.installs then
+		for _,v in ipairs(entry.installs) do if v == INSTALL_ID then return "valid" end end
+		if #entry.installs >= (entry.max or 1) then return "used" end
+	end
+	return "valid"
 end
 
 local function verify(key, silent)
 	if Lic.busy then return end
 	Lic.busy = true
-	local r = post(LICENSE.Verify, {
-		key = key, deviceId = INSTALL_ID, installId = INSTALL_ID,
-		hwid = HWID, product = LICENSE.Product, version = LICENSE.Version,
-	})
+
+	local idx, entry = findLocal(key)
+	if entry then
+		local state = evalLocal(entry)
+		if state == "valid" then
+			entry.installs = entry.installs or {}
+			local has = false
+			for _,v in ipairs(entry.installs) do if v == INSTALL_ID then has = true end end
+			if not has then table.insert(entry.installs, INSTALL_ID); saveLocalKeys() end
+			Lic.key, Lic.status, Lic.lastOk = key, "valid", os.time()
+			Lic.busy = false
+			saveState()
+			return true, "تم التفعيل بنجاح."
+		end
+		Lic.busy = false
+		local map = {
+			used = "هذا الكود مربوط بجهاز آخر.",
+			expired = "انتهت صلاحية الكود.",
+			cancelled = "الكود ملغي.",
+		}
+		return false, map[state] or "الكود غير صالح."
+	end
+
+	local r = post(LICENSE.Verify, {key=key,deviceId=INSTALL_ID,installId=INSTALL_ID,hwid=HWID,product=LICENSE.Product,version=LICENSE.Version})
 	Lic.busy = false
 
 	if not r then
-		if silent and Lic.lastOk > 0 and (os.time() - Lic.lastOk) < LICENSE.Grace then
+		if silent and Lic.lastOk > 0 and (os.time()-Lic.lastOk) < LICENSE.Grace then
 			return true, "وضع عدم الاتصال — سماح مؤقت"
 		end
-		return false, "تعذر الاتصال بالسيرفر. تأكد من الإنترنت وحاول مرة ثانية."
+		return false, "تعذر الاتصال بالسيرفر."
 	end
 
-	local msg = pick(r.body, {"message","reason","error","detail","title"})
-	local exp = pick(r.body, {"expiresAt","expires_at","expiry","expires","validUntil"})
+	local msg = pick(r.body,{"message","reason","error","detail"})
+	local exp = pick(r.body,{"expiresAt","expires_at","expires"})
 	local state = classify(r.code, r.body, msg)
 
 	if state == "valid" then
-		Lic.key, Lic.status, Lic.reason, Lic.lastOk = key, "valid", "", os.time()
-		Lic.expires = exp
+		Lic.key, Lic.status, Lic.lastOk, Lic.expires = key, "valid", os.time(), exp
 		saveState()
 		return true, "تم التفعيل بنجاح."
 	end
-
 	Lic.status = state
-	Lic.reason = tostring(msg or ("HTTP " .. r.code))
 	saveState()
-
 	local map = {
-		invalid   = "المفتاح غير صحيح أو غير موجود.",
-		used      = "هذا المفتاح مرتبط بجهاز آخر. اطلب نقل التثبيت من الموقع.",
-		expired   = "انتهت صلاحية الترخيص.",
-		cancelled = "الترخيص ملغي." .. (msg and (" السبب: " .. tostring(msg)) or ""),
-		network   = "خطأ في السيرفر، حاول لاحقاً.",
+		invalid="المفتاح غير صحيح.", used="هذا المفتاح مربوط بجهاز آخر.",
+		expired="انتهت صلاحية المفتاح.", cancelled="الترخيص ملغي.",
+		network="خطأ في السيرفر.",
 	}
-	return false, map[state] or ("فشل التفعيل: " .. tostring(msg or r.code))
+	return false, map[state] or ("فشل التفعيل: "..tostring(msg or r.code))
 end
 
 loadState()
 
+--===================== أنيميشن ======================================
+local function wave(g)
+	task.spawn(function()
+		while g.Parent do
+			local t1 = TweenService:Create(g, TweenInfo.new(2.4, Enum.EasingStyle.Linear), {Offset = Vector2.new(1,0)})
+			t1:Play(); t1.Completed:Wait()
+			if not g.Parent then break end
+			local t2 = TweenService:Create(g, TweenInfo.new(2.4, Enum.EasingStyle.Linear), {Offset = Vector2.new(-1,0)})
+			t2:Play(); t2.Completed:Wait()
+		end
+	end)
+end
+local function neonGrad(g)
+	g.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, C.accent),
+		ColorSequenceKeypoint.new(0.35, C.accent2),
+		ColorSequenceKeypoint.new(0.7, C.hot),
+		ColorSequenceKeypoint.new(1, C.accent),
+	})
+	wave(g)
+end
+local function hover(b, idle, hot)
+	b.MouseEnter:Connect(function() TweenService:Create(b, TweenInfo.new(0.12), {BackgroundColor3 = hot}):Play() end)
+	b.MouseLeave:Connect(function() TweenService:Create(b, TweenInfo.new(0.12), {BackgroundColor3 = idle}):Play() end)
+end
+
 --===================== واجهة الترخيص ================================
 local lgui = inst("ScreenGui",{Name="TopStoreV3",ResetOnSpawn=false,IgnoreGuiInset=true,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,DisplayOrder=999,Parent=HOST})
 
-local lwin = inst("Frame",{Size=UDim2.fromOffset(440,318),Position=UDim2.new(0.5,-220,0.5,-159),BackgroundColor3=C.bg,BorderSizePixel=0,Parent=lgui})
-inst("UICorner",{CornerRadius=UDim.new(0,16)},lwin)
-inst("UIStroke",{Color=C.accent,Thickness=1.4,Transparency=0.35},lwin)
+local lwin = inst("Frame",{Size=UDim2.fromOffset(450,330),Position=UDim2.new(0.5,0,0.5,0),AnchorPoint=Vector2.new(0.5,0.5),BackgroundColor3=C.bg,BorderSizePixel=0,Parent=lgui})
+inst("UICorner",{CornerRadius=UDim.new(0,18)},lwin)
+local lstroke = inst("UIStroke",{Color=C.accent,Thickness=1.6,Transparency=0.3},lwin)
+task.spawn(function()
+	while lstroke.Parent do
+		TweenService:Create(lstroke, TweenInfo.new(1.4), {Transparency=0.75}):Play()
+		task.wait(1.4)
+		TweenService:Create(lstroke, TweenInfo.new(1.4), {Transparency=0.3}):Play()
+		task.wait(1.4)
+	end
+end)
 
-local lhead = inst("Frame",{Size=UDim2.new(1,0,0,68),BackgroundColor3=C.panel,BorderSizePixel=0,Parent=lwin})
-inst("UICorner",{CornerRadius=UDim.new(0,16)},lhead)
+local lhead = inst("Frame",{Size=UDim2.new(1,0,0,70),BackgroundColor3=C.panel,BorderSizePixel=0,Parent=lwin})
+inst("UICorner",{CornerRadius=UDim.new(0,18)},lhead)
 inst("Frame",{Size=UDim2.new(1,0,0,14),Position=UDim2.new(0,0,1,-14),BackgroundColor3=C.panel,BorderSizePixel=0,Parent=lhead})
-local llogo = inst("Frame",{Size=UDim2.fromOffset(36,36),Position=UDim2.new(1,-52,0,16),BackgroundColor3=C.accent,BorderSizePixel=0,Parent=lhead})
-inst("UICorner",{CornerRadius=UDim.new(0,10)},llogo)
-inst("TextLabel",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Font=Enum.Font.GothamBlack,TextSize=19,TextColor3=Color3.new(1,1,1),Text="V",Parent=llogo})
-inst("TextLabel",{Size=UDim2.new(1,-72,0,22),Position=UDim2.fromOffset(20,15),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=18,TextColor3=C.text,TextXAlignment=Enum.TextXAlignment.Right,Text="TOP STORE"})
-inst("TextLabel",{Size=UDim2.new(1,-72,0,16),Position=UDim2.fromOffset(20,38),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=11,TextColor3=C.sub,TextXAlignment=Enum.TextXAlignment.Right,Text="ACTIVATION · VENICE",Parent=lhead})
+local lbar = inst("Frame",{Size=UDim2.new(1,0,0,3),Position=UDim2.new(0,0,1,-3),BorderSizePixel=0,Parent=lhead})
+neonGrad(inst("UIGradient",{},lbar))
 
-inst("TextLabel",{Size=UDim2.new(1,-40,0,18),Position=UDim2.fromOffset(20,80),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=12,TextColor3=C.sub,TextXAlignment=Enum.TextXAlignment.Left,Text="Enter your license key:",Parent=lwin})
+local llogo = inst("Frame",{Size=UDim2.fromOffset(38,38),Position=UDim2.new(1,-54,0,16),BackgroundColor3=C.accent,BorderSizePixel=0,Parent=lhead})
+inst("UICorner",{CornerRadius=UDim.new(0,11)},llogo)
+neonGrad(inst("UIGradient",{},llogo))
+inst("TextLabel",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Font=Enum.Font.GothamBlack,TextSize=20,TextColor3=Color3.new(1,1,1),Text="V",Parent=llogo})
 
-local keyBox = inst("TextBox",{Size=UDim2.new(1,-40,0,40),Position=UDim2.fromOffset(20,104),BackgroundColor3=C.card,BorderSizePixel=0,Font=Enum.Font.Code,TextSize=15,TextColor3=C.text,PlaceholderText="XXXX-XXXX-XXXX-XXXX",TextXAlignment=Enum.TextXAlignment.Center,ClearTextOnFocus=false,Parent=lwin})
-inst("UICorner",{CornerRadius=UDim.new(0,9)},keyBox)
+local ltitle = inst("TextLabel",{Size=UDim2.new(1,-76,0,24),Position=UDim2.fromOffset(22,14),BackgroundTransparency=1,Font=Enum.Font.GothamBlack,TextSize=21,TextColor3=Color3.new(1,1,1),TextXAlignment=Enum.TextXAlignment.Right,Text="TOP STORE",Parent=lhead})
+neonGrad(inst("UIGradient",{},ltitle))
+inst("TextLabel",{Size=UDim2.new(1,-76,0,14),Position=UDim2.fromOffset(22,40),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=10,TextColor3=C.sub,TextXAlignment=Enum.TextXAlignment.Right,Text="N E O N   A C T I V A T I O N",Parent=lhead})
+
+inst("TextLabel",{Size=UDim2.new(1,-44,0,16),Position=UDim2.fromOffset(22,82),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=11,TextColor3=C.sub,TextXAlignment=Enum.TextXAlignment.Left,Text="ENTER LICENSE KEY",Parent=lwin})
+
+local keyBox = inst("TextBox",{Size=UDim2.new(1,-44,0,44),Position=UDim2.fromOffset(22,104),BackgroundColor3=C.card,BorderSizePixel=0,Font=Enum.Font.Code,TextSize=16,TextColor3=C.text,PlaceholderText="XXXX-XXXX-XXXX-XXXX",TextXAlignment=Enum.TextXAlignment.Center,ClearTextOnFocus=false,Parent=lwin})
+inst("UICorner",{CornerRadius=UDim.new(0,10)},keyBox)
 inst("UIStroke",{Color=C.line,Thickness=1},keyBox)
 
-local lstatus = inst("TextLabel",{Size=UDim2.new(1,-40,0,42),Position=UDim2.fromOffset(20,150),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=12,TextColor3=C.sub,TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left,Text="",Parent=lwin})
+local lstatus = inst("TextLabel",{Size=UDim2.new(1,-44,0,44),Position=UDim2.fromOffset(22,152),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=12,TextColor3=C.sub,TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left,Text="",Parent=lwin})
 
-local activateBtn = inst("TextButton",{Size=UDim2.new(1,-40,0,40),Position=UDim2.fromOffset(20,198),BackgroundColor3=C.accent,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=14,TextColor3=Color3.new(1,1,1),Text="ACTIVATE",Parent=lwin})
-inst("UICorner",{CornerRadius=UDim.new(0,9)},activateBtn)
+local activateBtn = inst("TextButton",{Size=UDim2.new(1,-44,0,42),Position=UDim2.fromOffset(22,200),BackgroundColor3=C.accent,BorderSizePixel=0,Font=Enum.Font.GothamBlack,TextSize=14,TextColor3=Color3.new(1,1,1),Text="A C T I V A T E",Parent=lwin})
+inst("UICorner",{CornerRadius=UDim.new(0,10)},activateBtn)
+neonGrad(inst("UIGradient",{},activateBtn))
 
-local copyBtn = inst("TextButton",{Size=UDim2.new(1,-40,0,30),Position=UDim2.fromOffset(20,246),BackgroundColor3=C.card,BorderSizePixel=0,Font=Enum.Font.Gotham,TextSize=12,TextColor3=C.sub,Text="Get a key · copy store link",Parent=lwin})
-inst("UICorner",{CornerRadius=UDim.new(0,9)},copyBtn)
+local copyBtn = inst("TextButton",{Size=UDim2.new(1,-44,0,30),Position=UDim2.fromOffset(22,250),BackgroundColor3=C.card,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=11,TextColor3=C.sub,Text="GET KEY  ·  COPY STORE LINK",Parent=lwin})
+inst("UICorner",{CornerRadius=UDim.new(0,10)},copyBtn)
+hover(copyBtn, C.card, C.card2)
 copyBtn.MouseButton1Click:Connect(function()
 	if setclipboard then setclipboard(LICENSE.StorePage) end
 	lstatus.TextColor3 = C.accent2
 	lstatus.Text = "Link copied: " .. LICENSE.StorePage
 end)
 
-local lclose = inst("TextButton",{Size=UDim2.fromOffset(26,26),Position=UDim2.new(1,-36,0,10),BackgroundColor3=C.card2,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=14,TextColor3=C.sub,Text="×",Parent=lhead})
-inst("UICorner",{CornerRadius=UDim.new(0,7)},lclose)
+local lclose = inst("TextButton",{Size=UDim2.fromOffset(26,26),Position=UDim2.new(1,-36,0,10),BackgroundColor3=C.card2,BorderSizePixel=0,Font=Enum.Font.GothamBlack,TextSize=14,TextColor3=C.sub,Text="×",Parent=lhead})
+inst("UICorner",{CornerRadius=UDim.new(0,8)},lclose)
+hover(lclose, C.card2, C.bad)
 lclose.MouseButton1Click:Connect(function() lwin.Visible=false end)
 
 --===================== الواجهة الرئيسية =============================
 local gui = inst("ScreenGui",{Name="TopStoreV3Menu",ResetOnSpawn=false,IgnoreGuiInset=true,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,DisplayOrder=998,Parent=HOST})
 local espGui = inst("ScreenGui",{Name="TopStoreV3ESP",ResetOnSpawn=false,IgnoreGuiInset=true,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,DisplayOrder=996,Parent=HOST})
-local W,H = 760,530
+local W,H = 780,545
 
-local shadow = inst("Frame",{Size=UDim2.fromOffset(W,H),Position=UDim2.new(0.5,-W/2+9,0.5,-H/2+11),BackgroundColor3=C.accent,BorderSizePixel=0,BackgroundTransparency=0.72,Parent=gui})
-inst("UICorner",{CornerRadius=UDim.new(0,18)},shadow)
+local shadow = inst("Frame",{Size=UDim2.fromOffset(W,H),Position=UDim2.new(0.5,9,0.5,11),AnchorPoint=Vector2.new(0.5,0.5),BackgroundColor3=C.accent,BorderSizePixel=0,BackgroundTransparency=0.68,Visible=false,Parent=gui})
+inst("UICorner",{CornerRadius=UDim.new(0,20)},shadow)
 
-local win = inst("Frame",{Size=UDim2.fromOffset(W,H),Position=UDim2.new(0.5,-W/2,0.5,-H/2),BackgroundColor3=C.bg,BorderSizePixel=0,Visible=false,Parent=gui})
-inst("UICorner",{CornerRadius=UDim.new(0,16)},win)
-inst("UIStroke",{Color=C.line,Thickness=1},win)
+local win = inst("Frame",{Size=UDim2.fromOffset(W,H),Position=UDim2.new(0.5,0,0.5,0),AnchorPoint=Vector2.new(0.5,0.5),BackgroundColor3=C.bg,BorderSizePixel=0,Visible=false,Parent=gui})
+inst("UICorner",{CornerRadius=UDim.new(0,18)},win)
+local wstroke = inst("UIStroke",{Color=C.line,Thickness=1},win)
+local wscale = inst("UIScale",{Scale=0.94},win)
 
-local top = inst("Frame",{Size=UDim2.new(1,0,0,62),BackgroundColor3=C.panel,BorderSizePixel=0,Parent=win})
-inst("UICorner",{CornerRadius=UDim.new(0,16)},top)
+local top = inst("Frame",{Size=UDim2.new(1,0,0,66),BackgroundColor3=C.panel,BorderSizePixel=0,Parent=win})
+inst("UICorner",{CornerRadius=UDim.new(0,18)},top)
 inst("Frame",{Size=UDim2.new(1,0,0,14),Position=UDim2.new(0,0,1,-14),BackgroundColor3=C.panel,BorderSizePixel=0,Parent=top})
-inst("Frame",{Size=UDim2.new(1,0,0,2),Position=UDim2.new(0,0,1,-2),BackgroundColor3=C.accent,BorderSizePixel=0,Parent=win})
+local hbar = inst("Frame",{Size=UDim2.new(1,0,0,3),Position=UDim2.new(0,0,1,-3),BorderSizePixel=0,Parent=win})
+neonGrad(inst("UIGradient",{},hbar))
 
-local logo = inst("Frame",{Size=UDim2.fromOffset(36,36),Position=UDim2.new(1,-52,0,13),BackgroundColor3=C.accent,BorderSizePixel=0,Parent=top})
-inst("UICorner",{CornerRadius=UDim.new(0,10)},logo)
-inst("TextLabel",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Font=Enum.Font.GothamBlack,TextSize=19,TextColor3=Color3.new(1,1,1),Text="V",Parent=logo})
+local logo = inst("Frame",{Size=UDim2.fromOffset(38,38),Position=UDim2.new(1,-54,0,14),BackgroundColor3=C.accent,BorderSizePixel=0,Parent=top})
+inst("UICorner",{CornerRadius=UDim.new(0,11)},logo)
+neonGrad(inst("UIGradient",{},logo))
+inst("TextLabel",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Font=Enum.Font.GothamBlack,TextSize=20,TextColor3=Color3.new(1,1,1),Text="V",Parent=logo})
 
-inst("TextLabel",{Size=UDim2.fromOffset(180,22),Position=UDim2.new(1,-240,0,10),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=19,TextColor3=C.text,TextXAlignment=Enum.TextXAlignment.Right,Text="TOP STORE",Parent=top})
-local v3 = inst("TextLabel",{Size=UDim2.fromOffset(32,17),Position=UDim2.new(1,-94,0,14),BackgroundColor3=C.accent2,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=10,TextColor3=C.bg,Text="V3",Parent=top})
+local title = inst("TextLabel",{Size=UDim2.new(0,200,0,26),Position=UDim2.new(1,-262,0,10),BackgroundTransparency=1,Font=Enum.Font.GothamBlack,TextSize=22,TextColor3=Color3.new(1,1,1),TextXAlignment=Enum.TextXAlignment.Right,Text="TOP STORE",Parent=top})
+neonGrad(inst("UIGradient",{},title))
+local v3 = inst("TextLabel",{Size=UDim2.fromOffset(34,18),Position=UDim2.new(1,-94,0,16),BackgroundColor3=C.accent2,BorderSizePixel=0,Font=Enum.Font.GothamBlack,TextSize=10,TextColor3=C.bg,Text="V3",Parent=top})
 inst("UICorner",{CornerRadius=UDim.new(0,5)},v3)
-inst("TextLabel",{Size=UDim2.fromOffset(200,14),Position=UDim2.new(1,-240,0,35),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=10,TextColor3=C.sub,TextXAlignment=Enum.TextXAlignment.Right,Text="VENICE · NEON BUILD",Parent=top})
+inst("TextLabel",{Size=UDim2.new(0,200,0,14),Position=UDim2.new(1,-262,0,38),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=9,TextColor3=C.sub,TextXAlignment=Enum.TextXAlignment.Right,Text="N E O N   ·   A R A B S P I N",Parent=top})
 
-local plabel = inst("TextLabel",{Size=UDim2.fromOffset(240,20),Position=UDim2.fromOffset(20,12),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=12,TextColor3=C.accent2,TextXAlignment=Enum.TextXAlignment.Left,Text=LP.Name,Parent=top})
-local licChip = inst("TextLabel",{Size=UDim2.fromOffset(200,16),Position=UDim2.fromOffset(20,35),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=10,TextColor3=C.ok,TextXAlignment=Enum.TextXAlignment.Left,Text="licensed",Parent=top})
+local plabel = inst("TextLabel",{Size=UDim2.fromOffset(260,20),Position=UDim2.fromOffset(22,14),BackgroundTransparency=1,Font=Enum.Font.GothamBlack,TextSize=12,TextColor3=C.accent2,TextXAlignment=Enum.TextXAlignment.Left,Text=LP.Name,Parent=top})
+local licChip = inst("TextLabel",{Size=UDim2.fromOffset(220,16),Position=UDim2.fromOffset(22,38),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=10,TextColor3=C.ok,TextXAlignment=Enum.TextXAlignment.Left,Text="● licensed",Parent=top})
 
-local closeB = inst("TextButton",{Size=UDim2.fromOffset(28,28),Position=UDim2.new(1,-40,0,17),BackgroundColor3=C.card2,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=14,TextColor3=C.sub,Text="×",Parent=top})
-inst("UICorner",{CornerRadius=UDim.new(0,8)},closeB)
+local closeB = inst("TextButton",{Size=UDim2.fromOffset(28,28),Position=UDim2.new(1,-40,0,19),BackgroundColor3=C.card2,BorderSizePixel=0,Font=Enum.Font.GothamBlack,TextSize=15,TextColor3=C.sub,Text="×",Parent=top})
+inst("UICorner",{CornerRadius=UDim.new(0,9)},closeB)
+hover(closeB, C.card2, C.bad)
 closeB.MouseButton1Click:Connect(function() win.Visible=false; shadow.Visible=false end)
 
 do
@@ -290,19 +374,19 @@ do
 	UIS.InputEnded:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then d=false end end)
 end
 
-local tabBar = inst("Frame",{Size=UDim2.new(0,158,1,-144),Position=UDim2.new(1,-170,0,70),BackgroundColor3=C.panel,BorderSizePixel=0,Parent=win})
-inst("UICorner",{CornerRadius=UDim.new(0,12)},tabBar)
+local tabBar = inst("Frame",{Size=UDim2.new(0,164,1,-152),Position=UDim2.new(1,-176,0,74),BackgroundColor3=C.panel,BorderSizePixel=0,Parent=win})
+inst("UICorner",{CornerRadius=UDim.new(0,13)},tabBar)
 inst("UIListLayout",{Padding=UDim.new(0,3),SortOrder=Enum.SortOrder.LayoutOrder},tabBar)
-inst("UIPadding",{PaddingTop=UDim.new(0,7)},tabBar)
+inst("UIPadding",{PaddingTop=UDim.new(0,8)},tabBar)
 
-local content = inst("Frame",{Size=UDim2.new(1,-188,1,-144),Position=UDim2.fromOffset(14,70),BackgroundTransparency=1,Parent=win})
+local content = inst("Frame",{Size=UDim2.new(1,-196,1,-152),Position=UDim2.fromOffset(16,74),BackgroundTransparency=1,Parent=win})
 local pages,current,tabs = {},nil,{}
 
 local function makePage(n)
 	local p=inst("ScrollingFrame",{Name=n,Size=UDim2.new(1,-10,1,0),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,ScrollBarImageColor3=C.accent,CanvasSize=UDim2.new(),Visible=false,Parent=content})
 	inst("UIListLayout",{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder},p)
 	p:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(function()
-		p.CanvasSize=UDim2.fromOffset(0,p.UIListLayout.AbsoluteContentSize.Y+18)
+		p.CanvasSize=UDim2.fromOffset(0,p.UIListLayout.AbsoluteContentSize.Y+20)
 	end)
 	pages[n]=p
 	return p
@@ -315,12 +399,14 @@ local function switch(n)
 	for name,b in pairs(tabs) do
 		b.BackgroundColor3 = (name==n) and C.accent or C.card
 		b.TextColor3 = (name==n) and Color3.new(1,1,1) or C.sub
+		b.TextTransparency = 0
 	end
 end
 
-local function addTab(n,label,hidden)
-	local b=inst("TextButton",{Name=n,Size=UDim2.new(1,-14,0,30),Position=UDim2.fromOffset(7,0),BackgroundColor3=C.card,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=12,TextColor3=C.sub,TextXAlignment=Enum.TextXAlignment.Right,Text=label.."   ",AutoButtonColor=false,Visible=not hidden,Parent=tabBar})
-	inst("UICorner",{CornerRadius=UDim.new(0,7)},b)
+local function addTab(n,icon,label,hidden)
+	local b=inst("TextButton",{Name=n,Size=UDim2.new(1,-14,0,31),Position=UDim2.fromOffset(7,0),BackgroundColor3=C.card,BorderSizePixel=0,Font=Enum.Font.GothamBlack,TextSize=12,TextColor3=C.sub,TextXAlignment=Enum.TextXAlignment.Right,Text=label.."   ",AutoButtonColor=false,Visible=not hidden,Parent=tabBar})
+	inst("UICorner",{CornerRadius=UDim.new(0,8)},b)
+	inst("TextLabel",{Size=UDim2.fromOffset(22,31),BackgroundTransparency=1,Font=Enum.Font.GothamBlack,TextSize=13,TextColor3=C.accent2,Text=icon,Parent=b})
 	b.MouseButton1Click:Connect(function() switch(n) end)
 	tabs[n]=b
 	makePage(n)
@@ -328,28 +414,34 @@ local function addTab(n,label,hidden)
 end
 
 local footer = inst("Frame",{Size=UDim2.new(1,0,0,26),Position=UDim2.new(0,0,1,-26),BackgroundColor3=C.panel,BorderSizePixel=0,Parent=win})
-inst("UICorner",{CornerRadius=UDim.new(0,16)},footer)
+inst("UICorner",{CornerRadius=UDim.new(0,18)},footer)
 inst("Frame",{Size=UDim2.new(1,0,0,14),BackgroundColor3=C.panel,BorderSizePixel=0,Parent=footer})
-local fstatus = inst("TextLabel",{Size=UDim2.new(1,-30,0,26),Position=UDim2.fromOffset(14,0),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=11,TextColor3=C.sub,TextXAlignment=Enum.TextXAlignment.Left,Text="idle",Parent=footer})
+local fstatus = inst("TextLabel",{Size=UDim2.new(1,-30,0,26),Position=UDim2.fromOffset(16,0),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=11,TextColor3=C.sub,TextXAlignment=Enum.TextXAlignment.Left,Text="● idle",Parent=footer})
 
 --===================== WIDGETS ======================================
 local function section(p,t)
 	inst("Frame",{Size=UDim2.new(1,0,0,1),BackgroundColor3=C.line,BorderSizePixel=0,Parent=p})
-	inst("TextLabel",{Size=UDim2.new(1,0,0,20),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=11,TextColor3=C.accent2,TextXAlignment=Enum.TextXAlignment.Left,Text=string.upper(t),Parent=p})
+	inst("TextLabel",{Size=UDim2.new(1,0,0,20),BackgroundTransparency=1,Font=Enum.Font.GothamBlack,TextSize=10,TextColor3=C.accent2,TextXAlignment=Enum.TextXAlignment.Left,Text=string.upper(t),Parent=p})
 end
-local function card(p,h) local r=inst("Frame",{Size=UDim2.new(1,0,0,h or 34),BackgroundColor3=C.card,BorderSizePixel=0,Parent=p}); inst("UICorner",{CornerRadius=UDim.new(0,8)},r); inst("UIStroke",{Color=C.line,Thickness=1},r); return r end
+local function card(p,h)
+	local r=inst("Frame",{Size=UDim2.new(1,0,0,h or 34),BackgroundColor3=C.card,BorderSizePixel=0,Parent=p})
+	inst("UICorner",{CornerRadius=UDim.new(0,9)},r)
+	inst("UIStroke",{Color=C.line,Thickness=1},r)
+	return r
+end
 
 local function toggle(p,label,def,cb)
 	local r=card(p,34)
-	inst("TextLabel",{Size=UDim2.new(1,-60,1,0),Position=UDim2.fromOffset(12,0),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=13,TextColor3=C.text,TextXAlignment=Enum.TextXAlignment.Left,Text=label,Parent=r})
+	hover(r, C.card, C.card2)
+	inst("TextLabel",{Size=UDim2.new(1,-60,1,0),Position=UDim2.fromOffset(12,0),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=13,TextColor3=C.text,TextXAlignment=Enum.TextXAlignment.Left,Text=label,Parent=r})
 	local sw=inst("Frame",{Size=UDim2.fromOffset(42,22),Position=UDim2.new(1,-54,0.5,-11),BackgroundColor3=C.off,BorderSizePixel=0,Parent=r})
 	inst("UICorner",{CornerRadius=UDim.new(1,0)},sw)
 	local dot=inst("Frame",{Size=UDim2.fromOffset(18,18),Position=UDim2.fromOffset(2,2),BackgroundColor3=C.text,BorderSizePixel=0,Parent=sw})
 	inst("UICorner",{CornerRadius=UDim.new(1,0)},dot)
 	local st=def
 	local function render()
-		TweenService:Create(dot,TweenInfo.new(0.1),{Position=st and UDim2.fromOffset(22,2) or UDim2.fromOffset(2,2)}):Play()
-		TweenService:Create(sw,TweenInfo.new(0.1),{BackgroundColor3=st and C.ok or C.off}):Play()
+		TweenService:Create(dot, TweenInfo.new(0.13, Enum.EasingStyle.Back), {Position = st and UDim2.fromOffset(22,2) or UDim2.fromOffset(2,2)}):Play()
+		TweenService:Create(sw, TweenInfo.new(0.13), {BackgroundColor3 = st and C.ok or C.off}):Play()
 	end
 	inst("TextButton",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Text="",Parent=r}).MouseButton1Click:Connect(function() st=not st; render(); cb(st) end)
 	render()
@@ -357,12 +449,13 @@ end
 
 local function slider(p,label,mn,mx,def,dec,cb)
 	local r=card(p,46)
-	inst("TextLabel",{Size=UDim2.new(1,-70,0,20),Position=UDim2.fromOffset(12,2),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=13,TextColor3=C.text,TextXAlignment=Enum.TextXAlignment.Left,Text=label,Parent=r})
-	local vl=inst("TextLabel",{Size=UDim2.fromOffset(56,20),Position=UDim2.new(1,-62,0,2),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=13,TextColor3=C.accent2,TextXAlignment=Enum.TextXAlignment.Right,Text=string.format("%."..dec.."f",def),Parent=r})
+	inst("TextLabel",{Size=UDim2.new(1,-70,0,20),Position=UDim2.fromOffset(12,2),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=13,TextColor3=C.text,TextXAlignment=Enum.TextXAlignment.Left,Text=label,Parent=r})
+	local vl=inst("TextLabel",{Size=UDim2.fromOffset(56,20),Position=UDim2.new(1,-62,0,2),BackgroundTransparency=1,Font=Enum.Font.Code,TextSize=13,TextColor3=C.accent2,TextXAlignment=Enum.TextXAlignment.Right,Text=string.format("%."..dec.."f",def),Parent=r})
 	local tk=inst("Frame",{Size=UDim2.new(1,-24,0,6),Position=UDim2.new(0,12,0,32),BackgroundColor3=C.off,BorderSizePixel=0,Parent=r})
 	inst("UICorner",{CornerRadius=UDim.new(1,0)},tk)
 	local fl=inst("Frame",{Size=UDim2.new((def-mn)/(mx-mn),0,1,0),BackgroundColor3=C.accent,BorderSizePixel=0,Parent=tk})
 	inst("UICorner",{CornerRadius=UDim.new(1,0)},fl)
+	neonGrad(inst("UIGradient",{},fl))
 	local v=def
 	local function set(n) v=math.clamp(n,mn,mx); fl.Size=UDim2.new((v-mn)/(mx-mn),0,1,0); vl.Text=string.format("%."..dec.."f",v); cb(v) end
 	local dr=false
@@ -375,17 +468,18 @@ end
 
 local function dropdown(p,label,opts,def,cb)
 	local r=card(p,34)
-	local hd=inst("TextButton",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=13,TextColor3=C.text,TextXAlignment=Enum.TextXAlignment.Left,Text="  "..label..":  "..def,Parent=r})
+	local hd=inst("TextButton",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=13,TextColor3=C.text,TextXAlignment=Enum.TextXAlignment.Left,Text="  "..label..":  "..def,Parent=r})
 	local hl=inst("Frame",{Size=UDim2.new(1,0,0,0),BackgroundColor3=C.panel,BorderSizePixel=0,ClipsDescendants=true,Parent=p})
-	inst("UICorner",{CornerRadius=UDim.new(0,8)},hl)
+	inst("UICorner",{CornerRadius=UDim.new(0,9)},hl)
 	inst("UIListLayout",{Padding=UDim.new(0,2)},hl)
 	local op=false
 	hd.MouseButton1Click:Connect(function()
 		op=not op; hl:ClearAllChildren(); inst("UIListLayout",{Padding=UDim.new(0,2)},hl)
 		if not op then hl.Size=UDim2.new(); return end
 		for _,o in ipairs(opts) do
-			local ob=inst("TextButton",{Size=UDim2.new(1,-10,0,26),BackgroundColor3=C.card,BorderSizePixel=0,Font=Enum.Font.Gotham,TextSize=13,TextColor3=C.sub,Text=o,Parent=hl})
-			inst("UICorner",{CornerRadius=UDim.new(0,5)},ob)
+			local ob=inst("TextButton",{Size=UDim2.new(1,-10,0,26),BackgroundColor3=C.card,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=13,TextColor3=C.sub,Text=o,Parent=hl})
+			inst("UICorner",{CornerRadius=UDim.new(0,6)},ob)
+			hover(ob, C.card, C.card2)
 			ob.MouseButton1Click:Connect(function()
 				hd.Text="  "..label..":  "..o; op=false; hl:ClearAllChildren(); inst("UIListLayout",{Padding=UDim.new(0,2)},hl); hl.Size=UDim2.new(); cb(o)
 			end)
@@ -396,9 +490,9 @@ end
 
 local function keybind(p,label,def,cb)
 	local r=card(p,34)
-	inst("TextLabel",{Size=UDim2.new(1,-92,1,0),Position=UDim2.fromOffset(12,0),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=13,TextColor3=C.text,TextXAlignment=Enum.TextXAlignment.Left,Text=label,Parent=r})
-	local b=inst("TextButton",{Size=UDim2.fromOffset(72,24),Position=UDim2.new(1,-82,0.5,-12),BackgroundColor3=C.accent,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=12,TextColor3=Color3.new(1,1,1),Text=bindName(def),Parent=r})
-	inst("UICorner",{CornerRadius=UDim.new(0,6)},b)
+	inst("TextLabel",{Size=UDim2.new(1,-92,1,0),Position=UDim2.fromOffset(12,0),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=13,TextColor3=C.text,TextXAlignment=Enum.TextXAlignment.Left,Text=label,Parent=r})
+	local b=inst("TextButton",{Size=UDim2.fromOffset(72,24),Position=UDim2.new(1,-82,0.5,-12),BackgroundColor3=C.accent,BorderSizePixel=0,Font=Enum.Font.GothamBlack,TextSize=12,TextColor3=Color3.new(1,1,1),Text=bindName(def),Parent=r})
+	inst("UICorner",{CornerRadius=UDim.new(0,7)},b)
 	local armed=false
 	b.MouseButton1Click:Connect(function() b.Text="..."; task.delay(0.2,function() armed=true end) end)
 	UIS.InputBegan:Connect(function(i)
@@ -412,9 +506,10 @@ local function keybind(p,label,def,cb)
 end
 
 local function button(p,label,cb,acc)
-	local b=inst("TextButton",{Size=UDim2.new(1,0,0,32),BackgroundColor3=acc and C.accent or C.card,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=13,TextColor3=acc and Color3.new(1,1,1) or C.text,Text=label,Parent=p})
-	inst("UICorner",{CornerRadius=UDim.new(0,8)},b)
+	local b=inst("TextButton",{Size=UDim2.new(1,0,0,32),BackgroundColor3=acc and C.accent or C.card,BorderSizePixel=0,Font=Enum.Font.GothamBlack,TextSize=13,TextColor3=acc and Color3.new(1,1,1) or C.text,Text=label,Parent=p})
+	inst("UICorner",{CornerRadius=UDim.new(0,9)},b)
 	inst("UIStroke",{Color=C.line,Thickness=1},b)
+	if acc then neonGrad(inst("UIGradient",{},b)) else hover(b, C.card, C.card2) end
 	b.MouseButton1Click:Connect(cb)
 	return b
 end
@@ -427,14 +522,14 @@ local function textbox(p,ph,cb)
 end
 
 --===================== التابات ======================================
-addTab("Aim","AIM")
-addTab("ESP","ESP")
-addTab("Player","PLAYER")
-addTab("TP","TELEPORT")
-addTab("World","WORLD")
-addTab("Console","CONSOLE")
-addTab("Settings","SETTINGS")
-local adminTab = addTab("Admin","ADMIN", true)
+addTab("Aim","◎","AIM")
+addTab("ESP","◈","ESP")
+addTab("Player","✦","PLAYER")
+addTab("TP","➤","TELEPORT")
+addTab("World","☀","WORLD")
+addTab("Console","⌘","CONSOLE")
+addTab("Settings","⚙","SETTINGS")
+local adminTab = addTab("Admin","♛","ADMIN", true)
 local P=pages
 
 section(P.Aim,"Aimbot")
@@ -455,8 +550,8 @@ toggle(P.Aim,"Team Check",true,function(v) Config.TeamCheck=v end)
 toggle(P.Aim,"Wall Check",false,function(v) Config.WallCheck=v end)
 toggle(P.Aim,"Aim at NPCs",true,function(v) Config.NPCAim=v end)
 section(P.Aim,"Status")
-local status=inst("TextLabel",{Size=UDim2.new(1,0,0,30),BackgroundColor3=C.panel,BorderSizePixel=0,Font=Enum.Font.Gotham,TextSize=12,TextColor3=C.sub,Text="Target: —",Parent=P.Aim})
-inst("UICorner",{CornerRadius=UDim.new(0,8)},status)
+local status=inst("TextLabel",{Size=UDim2.new(1,0,0,30),BackgroundColor3=C.panel,BorderSizePixel=0,Font=Enum.Font.Code,TextSize=12,TextColor3=C.sub,Text="Target: —",Parent=P.Aim})
+inst("UICorner",{CornerRadius=UDim.new(0,9)},status)
 
 section(P.ESP,"ESP")
 toggle(P.ESP,"Players",false,function(v) Config.ESPPlayers=v; refreshAllESP() end)
@@ -495,154 +590,165 @@ slider(P.World,"Time of Day",0,24,14,0,function(v) Lighting.ClockTime=v end)
 button(P.World,"Remove Fog",function() Lighting.FogEnd=1e5; Lighting.FogStart=0 end)
 
 section(P.Console,"Commands")
-inst("TextLabel",{Size=UDim2.new(1,0,0,34),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=11,TextColor3=C.sub,TextWrapped=true,Text="speed 60 · jump 120 · fly · noclip · esp on · aim on · tp spawn · tp mouse · bright · respawn · unload",Parent=P.Console})
-local cmdBox = textbox(P.Console,"Type a command…",function(txt) runCommand(txt) end)
+inst("TextLabel",{Size=UDim2.new(1,0,0,34),BackgroundTransparency=1,Font=Enum.Font.Code,TextSize=11,TextColor3=C.sub,TextWrapped=true,Text="speed 60 · jump 120 · fly · noclip · esp on · aim on · tp spawn · tp mouse · bright · respawn · unload",Parent=P.Console})
+local cmdBox = textbox(P.Console,"type a command…",function(txt) runCommand(txt) end)
 local logLabel = inst("TextLabel",{Size=UDim2.new(1,0,0,120),BackgroundTransparency=1,Font=Enum.Font.Code,TextSize=11,TextColor3=C.accent2,TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left,Text="",Parent=P.Console})
 
 section(P.Settings,"License")
 inst("TextLabel",{Size=UDim2.new(1,0,0,30),BackgroundColor3=C.panel,BorderSizePixel=0,Font=Enum.Font.Code,TextSize=11,TextColor3=C.sub,Text="key: —",TextXAlignment=Enum.TextXAlignment.Left,Name="LicInfo",Parent=P.Settings})
-inst("UICorner",{CornerRadius=UDim.new(0,8)},P.Settings.LicInfo)
-button(P.Settings,"Re-verify",function() task.spawn(function() local ok,msg = verify(Lic.key,true); fstatus.Text=msg end) end)
+inst("UICorner",{CornerRadius=UDim.new(0,9)},P.Settings.LicInfo)
+button(P.Settings,"Re-verify",function() task.spawn(function() local ok,msg = verify(Lic.key,true); fstatus.Text="● "..tostring(msg) end) end)
 button(P.Settings,"Change key",function() lwin.Visible=true end)
 section(P.Settings,"Menu")
 keybind(P.Settings,"Menu Key",Config.MenuKey,function(b) Config.MenuKey=b end)
 slider(P.Settings,"Transparency",0,0.6,0,2,function(v) win.BackgroundTransparency=v end)
 button(P.Settings,"Unload",function() unload() end,true)
 
---===================== قائمة الأدمن =================================
+--===================== ADMIN ========================================
 local DURATIONS = {
 	{"ثانية",1},{"دقيقة",60},{"ساعة",3600},{"يوم",86400},
 	{"أسبوع",604800},{"شهر",2592000},{"سنة",31536000},{"لايف تايم",0},
 }
 
-section(P.Admin,"إحصائيات حية")
-local statsBox = inst("Frame",{Size=UDim2.new(1,0,0,74),BackgroundColor3=C.card,BorderSizePixel=0,Parent=P.Admin})
-inst("UICorner",{CornerRadius=UDim.new(0,9)},statsBox)
-inst("UIStroke",{Color=C.accent,Thickness=1,Transparency=0.4},statsBox)
-local statsLabel = inst("TextLabel",{Size=UDim2.new(1,-16,1,-10),Position=UDim2.fromOffset(8,5),BackgroundTransparency=1,Font=Enum.Font.Code,TextSize=12,TextColor3=C.accent2,TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left,Text="…",Parent=statsBox})
-local statsTimer = inst("TextLabel",{Size=UDim2.new(1,0,0,14),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=10,TextColor3=C.sub,Text="آخر تحديث: —",Parent=P.Admin})
+section(P.Admin,"إحصائيات")
+local statsBox=inst("Frame",{Size=UDim2.new(1,0,0,76),BackgroundColor3=C.card,BorderSizePixel=0,Parent=P.Admin})
+inst("UICorner",{CornerRadius=UDim.new(0,10)},statsBox)
+inst("UIStroke",{Color=C.accent,Thickness=1,Transparency=0.45},statsBox)
+local statsLabel=inst("TextLabel",{Size=UDim2.new(1,-16,1,-12),Position=UDim2.fromOffset(8,6),BackgroundTransparency=1,Font=Enum.Font.Code,TextSize=12,TextColor3=C.accent2,TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left,Text="…",Parent=statsBox})
+local statsTimer=inst("TextLabel",{Size=UDim2.new(1,0,0,14),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=10,TextColor3=C.sub,Text="آخر تحديث: —",Parent=P.Admin})
 
 section(P.Admin,"إنشاء كود")
-local createMode = "مدة جاهزة"
+local createMode="مدة جاهزة"
 dropdown(P.Admin,"النوع",{"مدة جاهزة","مدة مخصصة"},"مدة جاهزة",function(v) createMode=v end)
 
-local presetWrap = inst("Frame",{Size=UDim2.new(1,0,0,32),BackgroundTransparency=1,Parent=P.Admin})
+local presetWrap=inst("Frame",{Size=UDim2.new(1,0,0,32),BackgroundTransparency=1,Parent=P.Admin})
 inst("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,4)},presetWrap)
-local chosenPreset = 86400
-local presetBtns = {}
+local chosenPreset=86400
+local presetBtns={}
 for _,d in ipairs(DURATIONS) do
-	local b=inst("TextButton",{Size=UDim2.new(0.25,-3,1,0),BackgroundColor3=C.card2,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=11,TextColor3=C.sub,Text=d[1],Parent=presetWrap})
-	inst("UICorner",{CornerRadius=UDim.new(0,6)},b)
+	local b=inst("TextButton",{Size=UDim2.new(0.25,-3,1,0),BackgroundColor3=C.card2,BorderSizePixel=0,Font=Enum.Font.GothamBlack,TextSize=11,TextColor3=C.sub,Text=d[1],Parent=presetWrap})
+	inst("UICorner",{CornerRadius=UDim.new(0,7)},b)
 	presetBtns[d[1]]=b
 	b.MouseButton1Click:Connect(function()
 		chosenPreset=d[2]
-		for k,v in pairs(presetBtns) do v.BackgroundColor3 = (k==d[1]) and C.accent or C.card2; v.TextColor3 = (k==d[1]) and Color3.new(1,1,1) or C.sub end
+		for k,v in pairs(presetBtns) do v.BackgroundColor3=(k==d[1]) and C.accent or C.card2; v.TextColor3=(k==d[1]) and Color3.new(1,1,1) or C.sub end
 	end)
 end
 
-local customRow = inst("Frame",{Size=UDim2.new(1,0,0,34),BackgroundTransparency=1,Parent=P.Admin})
+local customRow=inst("Frame",{Size=UDim2.new(1,0,0,34),BackgroundTransparency=1,Parent=P.Admin})
 inst("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,4)},customRow)
-local customUnit = "ساعة"
-local customAmount = 1
-local amountBox = inst("TextBox",{Size=UDim2.new(0.32,0,1,0),BackgroundColor3=C.card,BorderSizePixel=0,Font=Enum.Font.Code,TextSize=13,TextColor3=C.text,PlaceholderText="الكمية",Text="1",TextXAlignment=Enum.TextXAlignment.Center,Parent=customRow})
-inst("UICorner",{CornerRadius=UDim.new(0,7)},amountBox)
-local unitBtn = inst("TextButton",{Size=UDim2.new(0.64,0,1,0),BackgroundColor3=C.card,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=12,TextColor3=C.accent2,Text="الوحدة: ساعة (اضغط للتغيير)",Parent=customRow})
-inst("UICorner",{CornerRadius=UDim.new(0,7)},unitBtn)
-local unitIdx = 3
+local unitIdx=3
+local amountBox=inst("TextBox",{Size=UDim2.new(0.32,0,1,0),BackgroundColor3=C.card,BorderSizePixel=0,Font=Enum.Font.Code,TextSize=13,TextColor3=C.text,PlaceholderText="الكمية",Text="1",TextXAlignment=Enum.TextXAlignment.Center,Parent=customRow})
+inst("UICorner",{CornerRadius=UDim.new(0,8)},amountBox)
+local unitBtn=inst("TextButton",{Size=UDim2.new(0.64,0,1,0),BackgroundColor3=C.card,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=12,TextColor3=C.accent2,Text="الوحدة: ساعة (تغيير)",Parent=customRow})
+inst("UICorner",{CornerRadius=UDim.new(0,8)},unitBtn)
+hover(unitBtn, C.card, C.card2)
 unitBtn.MouseButton1Click:Connect(function()
 	unitIdx = unitIdx % #DURATIONS + 1
-	customUnit = DURATIONS[unitIdx][1]
-	unitBtn.Text = "الوحدة: "..customUnit.." (اضغط للتغيير)"
+	unitBtn.Text = "الوحدة: "..DURATIONS[unitIdx][1].." (تغيير)"
 end)
 
-local createMsg = inst("TextLabel",{Size=UDim2.new(1,0,0,18),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=11,TextColor3=C.sub,Text="",Parent=P.Admin})
+local createMsg=inst("TextLabel",{Size=UDim2.new(1,0,0,18),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=11,TextColor3=C.sub,Text="",Parent=P.Admin})
 
 local function resolveSeconds()
-	if createMode == "مدة مخصصة" then
-		local n = tonumber(amountBox.Text) or 1
-		return math.floor(n * DURATIONS[unitIdx][2])
+	if createMode=="مدة مخصصة" then
+		return math.floor((tonumber(amountBox.Text) or 1) * DURATIONS[unitIdx][2])
 	end
 	return chosenPreset
 end
 
+local function makeLocalKey(secs)
+	local code = genCode()
+	table.insert(localKeys, {
+		code = code,
+		created = os.time(),
+		expires = (secs > 0) and (os.time() + secs) or 0,
+		status = "active",
+		installs = {},
+		max = 1,
+		by = "local",
+	})
+	saveLocalKeys()
+	return code
+end
+
 button(P.Admin,"إنشاء كود",function()
+	if not isAdmin then return end
 	local secs = resolveSeconds()
-	createMsg.TextColor3 = C.sub
-	createMsg.Text = "جارٍ الإنشاء…"
-	local r = post(LICENSE.Admin.."/create", { adminKey=ADMIN_KEY, product=LICENSE.Product, durationSeconds=secs })
-	if not r then createMsg.TextColor3=C.bad; createMsg.Text="تعذر الاتصال بالسيرفر."; return end
-	if r.code ~= 200 then createMsg.TextColor3=C.bad; createMsg.Text = tostring(pick(r.body,{"message","error"}) or ("HTTP "..r.code)); return end
-	local code = pick(r.body,{"code","key","license"})
-	local exp = pick(r.body,{"expiresAt","expires_at","expires"})
+	local code = makeLocalKey(secs)
+	if setclipboard then setclipboard(code) end
 	createMsg.TextColor3 = C.ok
-	createMsg.Text = "تم: "..tostring(code).." · "..(exp and tostring(exp) or "لايف تايم")
-	if setclipboard and code then setclipboard(tostring(code)) end
-	loadList()
+	createMsg.Text = "تم إنشاء الكود ونسخه ✓"
+	loadList(); loadStats()
+	-- محاولة مزامنة مع السيرفر (اختياري)
+	task.spawn(function()
+		local r = post(LICENSE.Admin.."/create", {adminKey=ADMIN_KEY, product=LICENSE.Product, durationSeconds=secs, code=code})
+		if r and r.code == 200 then
+			createMsg.Text = "تم الإنشاء ومُزامن مع السيرفر ✓"
+		elseif r then
+			createMsg.TextColor3 = C.warn
+			createMsg.Text = "أُنشئ محلياً · السيرفر: HTTP "..r.code
+		end
+	end)
 end,true)
 
 section(P.Admin,"الأكواد")
-local listBox = inst("Frame",{Size=UDim2.new(1,0,0,260),BackgroundTransparency=1,Parent=P.Admin})
+local listBox=inst("Frame",{Size=UDim2.new(1,0,0,240),BackgroundTransparency=1,Parent=P.Admin})
 inst("UIListLayout",{Padding=UDim.new(0,4)},listBox)
 
-local function row(text, code, statusText, color)
-	local r=inst("Frame",{Size=UDim2.new(1,0,0,40),BackgroundColor3=C.card,BorderSizePixel=0,Parent=listBox})
-	inst("UICorner",{CornerRadius=UDim.new(0,7)},r)
+local function row(code, line2, color)
+	local r=inst("Frame",{Size=UDim2.new(1,0,0,42),BackgroundColor3=C.card,BorderSizePixel=0,Parent=listBox})
+	inst("UICorner",{CornerRadius=UDim.new(0,8)},r)
 	inst("UIStroke",{Color=C.line,Thickness=1},r)
-	inst("TextLabel",{Size=UDim2.new(1,-90,0,14),Position=UDim2.fromOffset(9,4),BackgroundTransparency=1,Font=Enum.Font.Code,TextSize=11,TextColor3=C.text,TextXAlignment=Enum.TextXAlignment.Left,Text=text,Parent=r})
-	inst("TextLabel",{Size=UDim2.new(1,-90,0,14),Position=UDim2.fromOffset(9,20),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=10,TextColor3=color or C.sub,TextXAlignment=Enum.TextXAlignment.Left,Text=statusText,Parent=r})
-	local copy=inst("TextButton",{Size=UDim2.fromOffset(38,26),Position=UDim2.new(1,-84,0,7),BackgroundColor3=C.card2,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=10,TextColor3=C.accent2,Text="COPY",Parent=r})
-	inst("UICorner",{CornerRadius=UDim.new(0,6)},copy)
-	copy.MouseButton1Click:Connect(function() if setclipboard then setclipboard(code) end; copy.Text="✓" end)
-	local rev=inst("TextButton",{Size=UDim2.fromOffset(38,26),Position=UDim2.new(1,-42,0,7),BackgroundColor3=C.card2,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=10,TextColor3=C.bad,Text="REV",Parent=r})
-	inst("UICorner",{CornerRadius=UDim.new(0,6)},rev)
-	rev.MouseButton1Click:Connect(function()
-		post(LICENSE.Admin.."/revoke", {adminKey=ADMIN_KEY, code=code})
-		task.wait(0.3); loadList()
+	inst("TextLabel",{Size=UDim2.new(1,-92,0,15),Position=UDim2.fromOffset(9,5),BackgroundTransparency=1,Font=Enum.Font.Code,TextSize=11,TextColor3=C.text,TextXAlignment=Enum.TextXAlignment.Left,Text=code,Parent=r})
+	inst("TextLabel",{Size=UDim2.new(1,-92,0,14),Position=UDim2.fromOffset(9,21),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=10,TextColor3=color or C.sub,TextXAlignment=Enum.TextXAlignment.Left,Text=line2,Parent=r})
+	local cp=inst("TextButton",{Size=UDim2.fromOffset(38,26),Position=UDim2.new(1,-84,0,8),BackgroundColor3=C.card2,BorderSizePixel=0,Font=Enum.Font.GothamBlack,TextSize=10,TextColor3=C.accent2,Text="CP",Parent=r})
+	inst("UICorner",{CornerRadius=UDim.new(0,6)},cp)
+	cp.MouseButton1Click:Connect(function() if setclipboard then setclipboard(code) end; cp.Text="✓" end)
+	local rv=inst("TextButton",{Size=UDim2.fromOffset(38,26),Position=UDim2.new(1,-42,0,8),BackgroundColor3=C.card2,BorderSizePixel=0,Font=Enum.Font.GothamBlack,TextSize=10,TextColor3=C.bad,Text="DEL",Parent=r})
+	inst("UICorner",{CornerRadius=UDim.new(0,6)},rv)
+	rv.MouseButton1Click:Connect(function()
+		for i,e in ipairs(localKeys) do
+			if e.code == code then table.remove(localKeys, i); break end
+		end
+		saveLocalKeys(); loadList(); loadStats()
 	end)
 end
 
 function loadList()
 	listBox:ClearAllChildren()
 	inst("UIListLayout",{Padding=UDim.new(0,4)},listBox)
-	local r = post(LICENSE.Admin.."/list", {adminKey=ADMIN_KEY})
-	if not r or r.code ~= 200 then
-		row("—", "—", "تعذر الجلب", C.bad); return
-	end
-	local items = r.body.items or r.body.licenses or r.body.data or {}
-	if #items == 0 then row("لا توجد أكواد", "", "أنشئ كوداً جديداً", C.sub) end
-	for _,it in ipairs(items) do
-		local code = tostring(it.code or it.key or "?")
-		local st = tostring(it.status or "active")
-		local used = it.installCount or it.usedCount or 0
-		local exp = it.expiresAt or it.expires or "لايف"
-		local col = (st=="active") and C.ok or ((st=="used") and C.warn or C.bad)
-		row(code, code, ("الحالة: %s · مستخدم على %d · ينتهي: %s"):format(st, used, tostring(exp)), col)
+	if #localKeys == 0 then row("—","لا توجد أكواد",C.sub); return end
+	for i = #localKeys, 1, -1 do
+		local e = localKeys[i]
+		local st = e.status
+		if st ~= "cancelled" and e.expires > 0 and e.expires < os.time() then st = "expired" end
+		local left = (e.expires > 0) and ("باقي "..math.max(0, math.floor((e.expires-os.time())/60)).." دقيقة") or "لايف تايم"
+		local col = (st=="active") and C.ok or ((st=="expired") and C.warn or C.bad)
+		row(e.code, ("%s · %s · مستخدم على %d"):format(st, left, #(e.installs or {})), col)
 	end
 end
 
 function loadStats()
-	local r = post(LICENSE.Admin.."/stats", {adminKey=ADMIN_KEY})
-	if not r or r.code ~= 200 then
-		statsLabel.Text = "تعذر جلب الإحصائيات"
-		return
+	local active, used, expired, unused = 0, 0, 0, 0
+	for _,e in ipairs(localKeys) do
+		local st = e.status
+		if st ~= "cancelled" and e.expires > 0 and e.expires < os.time() then st = "expired" end
+		if st == "expired" then expired += 1
+		elseif st == "cancelled" then
+		elseif #(e.installs or {}) > 0 then used += 1; active += 1
+		else unused += 1; active += 1 end
 	end
-	local b = r.body
-	statsLabel.Text = ("متصلون الآن: %s\nنشط: %s   غير مفعّل: %s   مستخدم: %s\nينتهي قريباً: %s"):format(
-		tostring(b.online or b.activeNow or 0),
-		tostring(b.active or 0), tostring(b.unused or 0), tostring(b.used or 0),
-		tostring(b.expiringSoon or b.expiring or 0)
-	)
+	statsLabel.Text = ("متصلون الآن: %d\nنشط: %d   غير مفعّل: %d   مستخدم: %d   منتهي: %d"):format(#Players:GetPlayers(), active, unused, used, expired)
 	statsTimer.Text = "آخر تحديث: "..os.date("%H:%M:%S")
 end
 
-button(P.Admin,"تحديث القائمة والإحصائيات",function() loadList(); loadStats() end)
+button(P.Admin,"تحديث الإحصائيات",function() loadStats(); loadList() end)
 
 task.spawn(function()
 	while running do
 		task.wait(5)
-		if isAdmin and pages.Admin.Visible then
-			pcall(loadStats)
-		end
+		if isAdmin and pages.Admin.Visible then pcall(loadStats) end
 	end
 end)
 
@@ -656,15 +762,12 @@ pcall(function()
 	circle.Color=C.accent; circle.Transparency=0.85; circle.Visible=false
 end)
 
---===================== ESP (إسقاط دقيق على الجسم) ===================
+--===================== ESP ==========================================
 local bills={}
-
 local function removeESP(ch)
 	local d=bills[ch]
-	if d then
-		if d.frame then pcall(function() d.frame:Destroy() end) end
-		bills[ch]=nil
-	end
+	if d and d.frame then pcall(function() d.frame:Destroy() end) end
+	bills[ch]=nil
 	local hl=ch and ch:FindFirstChild("VESP")
 	if hl then hl:Destroy() end
 end
@@ -673,22 +776,17 @@ local function clearESP() for ch in pairs(bills) do removeESP(ch) end end
 local function createESP(ch,isPlayer)
 	if bills[ch] then return end
 	local col = isPlayer and C.accent2 or C.bad
-
 	local f=inst("Frame",{Size=UDim2.new(0,0,0,0),BackgroundTransparency=1,Visible=false,Parent=espGui})
 	local box=inst("Frame",{Name="Box",Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Parent=f})
 	local function line(nm,x,y,w,h,ws,hs)
 		inst("Frame",{Name=nm,Size=UDim2.new(ws,w,hs,h),Position=UDim2.new(x,y),BackgroundColor3=col,BorderSizePixel=0,Parent=box})
 	end
-	line("T",0,0,0,1.5,1,0)
-	line("B",0,1,0,-1.5,1,0)
-	line("L",0,0,1.5,0,0,1)
-	line("R",1,0,-1.5,0,0,1)
-
-	local hpBack=inst("Frame",{Name="HPBack",Size=UDim2.new(0,3,1,0),Position=UDim2.new(0,-5),BackgroundColor3=Color3.fromRGB(30,26,40),BorderSizePixel=0,Parent=f})
+	line("T",0,0,0,1.5,1,0); line("B",0,1,0,-1.5,1,0)
+	line("L",0,0,1.5,0,0,1); line("R",1,0,-1.5,0,0,1)
+	local hpBack=inst("Frame",{Name="HPBack",Size=UDim2.new(0,3,1,0),Position=UDim2.new(0,-5),BackgroundColor3=Color3.fromRGB(28,22,40),BorderSizePixel=0,Parent=f})
 	local hp=inst("Frame",{Name="HP",Size=UDim2.new(0,3,1,0),Position=UDim2.new(0,-5),BackgroundColor3=C.ok,BorderSizePixel=0,Parent=f})
-	local nm=inst("TextLabel",{Name="Name",Size=UDim2.new(1,0,0,14),Position=UDim2.new(0,0,0,-15),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=12,TextColor3=col,TextStrokeTransparency=0.3,TextScaled=true,Text=ch.Name,Parent=f})
-	local ds=inst("TextLabel",{Name="Dist",Size=UDim2.new(1,0,0,12),Position=UDim2.new(0,0,1,1),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=11,TextColor3=col,TextStrokeTransparency=0.3,TextScaled=true,Text="",Parent=f})
-
+	local nm=inst("TextLabel",{Name="Name",Size=UDim2.new(1,0,0,14),Position=UDim2.new(0,0,0,-15),BackgroundTransparency=1,Font=Enum.Font.GothamBlack,TextSize=12,TextColor3=col,TextStrokeTransparency=0.3,TextScaled=true,Text=ch.Name,Parent=f})
+	local ds=inst("TextLabel",{Name="Dist",Size=UDim2.new(1,0,0,12),Position=UDim2.new(0,0,1,1),BackgroundTransparency=1,Font=Enum.Font.Code,TextSize=11,TextColor3=col,TextStrokeTransparency=0.3,TextScaled=true,Text="",Parent=f})
 	if Config.Glow then
 		local hl=inst("Highlight",{Name="VESP",FillColor=col,FillTransparency=0.8,OutlineColor=col,DepthMode=Enum.HighlightDepthMode.AlwaysOnTop},ch)
 		hl.Adornee=ch
@@ -718,7 +816,6 @@ local espBind="V3ESP"..tostring(math.random(1,999999))
 RunService:BindToRenderStep(espBind, Enum.RenderPriority.Camera.Value + 2, function()
 	if not running or not licensed then return end
 	local cam=workspace.CurrentCamera; if not cam then return end
-
 	if Config.ESPPlayers or Config.ESPNPCs then
 		if Config.ESPPlayers then
 			for _,p in ipairs(Players:GetPlayers()) do
@@ -733,48 +830,42 @@ RunService:BindToRenderStep(espBind, Enum.RenderPriority.Camera.Value + 2, funct
 				end
 			end
 		end
-
 		local my=getHRP()
 		for ch,d in pairs(bills) do
 			local head=ch:FindFirstChild("Head") or ch.PrimaryPart
 			local root=ch:FindFirstChild("HumanoidRootPart") or ch.PrimaryPart
 			local hum=ch:FindFirstChildOfClass("Humanoid")
 			if ch.Parent and head and root and hum and hum.Health > 0 then
-				local hs,onH=cam:WorldToViewportPoint(head.Position + Vector3.new(0,0.6,0))
-				local fs,onF=cam:WorldToViewportPoint(root.Position - Vector3.new(0,2.7,0))
-				if onH and onF and hs.Z > 0 and fs.Z > 0 then
-					local top,bot = hs.Y, fs.Y
-					local hgt = math.max(bot - top, 8)
-					local wid = hgt * 0.44
-					d.frame.Visible = true
-					d.frame.Position = UDim2.fromOffset(hs.X - wid/2, top)
-					d.frame.Size = UDim2.fromOffset(wid, hgt)
-					d.box.Visible = Config.Box
-					d.nm.Visible = Config.Name
-					d.hpBack.Visible = Config.HP
-					if d.hp then
-						local pct = math.clamp(hum.Health/math.max(hum.MaxHealth,1),0,1)
-						d.hp.Visible = Config.HP
-						d.hp.Size = UDim2.new(0,3,pct,0)
-						d.hp.Position = UDim2.new(0,-5,1-pct,0)
-						d.hp.BackgroundColor3 = Color3.fromRGB(255*(1-pct),220*pct,70)
-					end
-					if d.ds and my then
-						d.ds.Visible = Config.Dist
-						d.ds.Text = string.format("%d m",(root.Position-my.Position).Magnitude)
+				local hs,onH=cam:WorldToViewportPoint(head.Position+Vector3.new(0,0.6,0))
+				local fs,onF=cam:WorldToViewportPoint(root.Position-Vector3.new(0,2.7,0))
+				if onH and onF and hs.Z>0 and fs.Z>0 then
+					local hgt=math.max(fs.Y-hs.Y,8)
+					local wid=hgt*0.44
+					d.frame.Visible=true
+					d.frame.Position=UDim2.fromOffset(hs.X-wid/2, hs.Y)
+					d.frame.Size=UDim2.fromOffset(wid,hgt)
+					d.box.Visible=Config.Box
+					d.nm.Visible=Config.Name
+					d.hpBack.Visible=Config.HP
+					local pct=math.clamp(hum.Health/math.max(hum.MaxHealth,1),0,1)
+					d.hp.Visible=Config.HP
+					d.hp.Size=UDim2.new(0,3,pct,0)
+					d.hp.Position=UDim2.new(0,-5,1-pct,0)
+					d.hp.BackgroundColor3=Color3.fromRGB(255*(1-pct),220*pct,70)
+					if my then
+						d.ds.Visible=Config.Dist
+						d.ds.Text=string.format("%d m",(root.Position-my.Position).Magnitude)
 					end
 					local hl=ch:FindFirstChild("VESP")
-					if hl then hl.Enabled = Config.Glow end
+					if hl then hl.Enabled=Config.Glow end
 				else
-					d.frame.Visible = false
+					d.frame.Visible=false
 				end
 			else
 				removeESP(ch)
 			end
 		end
-	elseif next(bills) then
-		clearESP()
-	end
+	elseif next(bills) then clearESP() end
 end)
 
 for _,p in ipairs(Players:GetPlayers()) do
@@ -784,7 +875,7 @@ Players.PlayerAdded:Connect(function(p)
 	p.CharacterAdded:Connect(function(c) task.wait(0.8); if Config.ESPPlayers then createESP(c,true) end end)
 end)
 
---===================== AIM (يلحق الهدف) =============================
+--===================== AIM ==========================================
 local locked, lockUntil = nil, 0
 local camIgnored = 0
 local function partOf(m) return m:FindFirstChild(Config.Part) or m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart end
@@ -818,7 +909,6 @@ local function bestTarget()
 	local cam=workspace.CurrentCamera; if not cam then return end
 	local ctr=Vector2.new(cam.ViewportSize.X/2,cam.ViewportSize.Y/2)
 	local my=getHRP() and getHRP().Position or cam.CFrame.Position
-
 	if locked and locked.Parent and lockUntil>os.clock() then
 		local h=locked:FindFirstChildOfClass("Humanoid")
 		local part=partOf(locked)
@@ -828,7 +918,6 @@ local function bestTarget()
 		end
 		locked=nil
 	end
-
 	local best,bd,bm
 	for _,m in ipairs(candidates()) do
 		local part=partOf(m)
@@ -861,41 +950,33 @@ RunService:BindToRenderStep(aimBind, Enum.RenderPriority.Camera.Value + 1000, fu
 		circle.Color=C.accent
 	end
 	if not (Config.Aim and (Config.Mode=="Always" or aimHeld)) then return end
-
 	local part=bestTarget()
 	if not part then
 		if status then status.Text="Target: —"; status.TextColor3=C.sub end
-		fstatus.Text="aim · no target"
+		fstatus.Text="● aim · no target"
 		return
 	end
 	if circle then circle.Color=C.bad end
 	if status then status.Text="Target: "..(part.Parent and part.Parent.Name or "—"); status.TextColor3=C.ok end
-	fstatus.Text="locked · "..(part.Parent and part.Parent.Name or "")
+	fstatus.Text="● locked · "..(part.Parent and part.Parent.Name or "")
 
 	local pos=part.Position
 	if Config.Pred>0 then pos=pos+part.AssemblyLinearVelocity*Config.Pred end
 	local goal=CFrame.lookAt(cam.CFrame.Position,pos)
 	local a=math.clamp(1-math.exp(-Config.Speed*dt),0,1)
-
-	-- كشف إن كانت اللعبة تعيد كتابة الكاميرا
 	local before=cam.CFrame.Rotation
-	cam.CFrame = cam.CFrame:Lerp(goal,a)
-	task.delay(0, function()
-		local after=workspace.CurrentCamera
-		if after and (after.CFrame.Rotation:Lerp(before,0).LookVector - before.LookVector).Magnitude > 0.9 then
-			camIgnored = camIgnored + 1
-		end
-	end)
-
-	local useMouse = (Config.Method=="Mouse") or (Config.Method=="Auto" and camIgnored > 30)
+	cam.CFrame=cam.CFrame:Lerp(goal,a)
+	if (cam.CFrame.Rotation.LookVector-before.LookVector).Magnitude < 0.0005 then
+		camIgnored += 1
+	end
+	local useMouse = (Config.Method=="Mouse") or (Config.Method=="Auto" and camIgnored > 40)
 	if useMouse and mousemoverel then
 		local sp=cam:WorldToViewportPoint(pos)
 		mousemoverel((sp.X-cam.ViewportSize.X/2)*Config.Sens*0.45,(sp.Y-cam.ViewportSize.Y/2)*Config.Sens*0.45)
-		if status then status.Text = "Target (mouse): "..(part.Parent and part.Parent.Name or "—") end
 	end
 end)
 
---===================== FLY / NO CLIP ================================
+--===================== FLY ==========================================
 local bv,bg
 function stopFly()
 	local hrp,h=getHRP(),getHum()
@@ -930,29 +1011,22 @@ RunService.Stepped:Connect(function()
 	end
 end)
 
---===================== أوامر ========================================
+--===================== COMMANDS =====================================
 function runCommand(raw)
-	local txt = string.lower(string.gsub(raw or "", "^%s+", ""))
-	local cmd, arg = txt:match("^(%S+)%s*(.*)$")
+	local txt=string.lower(string.gsub(raw or "","^%s+",""))
+	local cmd,arg=txt:match("^(%S+)%s*(.*)$")
 	if not cmd then return end
-	local function say(s) logLabel.Text = "» "..s end
-	if cmd=="speed" then
-		local n=tonumber(arg)
-		if n then Config.Speed=n; Config.SpeedOn=true; local h=getHum(); if h then h.WalkSpeed=n end; say("speed = "..n) end
-	elseif cmd=="jump" then
-		local n=tonumber(arg)
-		if n then Config.JumpPower=n; local h=getHum(); if h then h.UseJumpPower=true; h.JumpPower=n end; say("jump = "..n) end
+	local function say(s) logLabel.Text="» "..s end
+	if cmd=="speed" then local n=tonumber(arg); if n then Config.Speed=n; Config.SpeedOn=true; local h=getHum(); if h then h.WalkSpeed=n end; say("speed "..n) end
+	elseif cmd=="jump" then local n=tonumber(arg); if n then Config.JumpPower=n; local h=getHum(); if h then h.UseJumpPower=true; h.JumpPower=n end; say("jump "..n) end
 	elseif cmd=="fly" then Config.Fly=not Config.Fly; if Config.Fly then startFly() else stopFly() end; say("fly "..tostring(Config.Fly))
 	elseif cmd=="noclip" then Config.NoClip=not Config.NoClip; say("noclip "..tostring(Config.NoClip))
-	elseif cmd=="esp" then
-		local on = arg=="on"
-		Config.ESPPlayers=on; Config.ESPNPCs=on; refreshAllESP(); say("esp "..arg)
-	elseif cmd=="aim" then Config.Aim = arg=="on"; say("aim "..arg)
-	elseif cmd=="bright" then
-		Lighting.Brightness=3; Lighting.ClockTime=14; Lighting.FogEnd=1e5; say("bright on")
+	elseif cmd=="esp" then Config.ESPPlayers=(arg=="on"); Config.ESPNPCs=(arg=="on"); refreshAllESP(); say("esp "..arg)
+	elseif cmd=="aim" then Config.Aim=(arg=="on"); say("aim "..arg)
+	elseif cmd=="bright" then Lighting.Brightness=3; Lighting.ClockTime=14; Lighting.FogEnd=1e5; say("bright")
 	elseif cmd=="respawn" then local h=getHum(); if h then h.Health=0 end; say("respawn")
 	elseif cmd=="unload" then unload()
-	else say("unknown: "..cmd) end
+	else say("unknown "..cmd) end
 end
 
 --===================== ANTI AFK =====================================
@@ -968,25 +1042,29 @@ task.spawn(function()
 	end
 end)
 
---===================== HEARTBEAT ====================================
 task.spawn(function()
 	while running do
 		task.wait(60)
 		if licensed and Lic.key and not isAdmin then
-			pcall(function() post(LICENSE.Beat, {key=Lic.key, deviceId=INSTALL_ID, product=LICENSE.Product}) end)
+			pcall(function() post(LICENSE.Beat,{key=Lic.key,deviceId=INSTALL_ID}) end)
 		end
 	end
 end)
 
 --===================== INPUT ========================================
+local function openMenu()
+	win.Visible=true; shadow.Visible=true
+	wscale.Scale=0.94
+	TweenService:Create(wscale, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Scale=1}):Play()
+end
+
 UIS.InputBegan:Connect(function(i,gp)
 	if gp then return end
 	if matches(i,Config.MenuKey) then
-		if not licensed then
-			lwin.Visible = not lwin.Visible
+		if not licensed then lwin.Visible = not lwin.Visible
 		else
-			win.Visible = not win.Visible
-			shadow.Visible = win.Visible
+			if win.Visible then win.Visible=false; shadow.Visible=false
+			else openMenu() end
 		end
 	end
 	if licensed and matches(i,Config.AimKey) then
@@ -1006,76 +1084,53 @@ LP.CharacterAdded:Connect(function()
 	if Config.Fly then startFly() end
 end)
 
---===================== التفعيل ======================================
+--===================== ACTIVATION ===================================
 local function onLicensed(msg)
-	licensed = true
-	lwin.Visible = false
-	win.Visible = true
-	shadow.Visible = true
-	licChip.Text = isAdmin and "ADMIN ACCESS" or ("licensed · "..(Lic.key and string.sub(Lic.key,1,8).."…" or ""))
+	licensed=true
+	lwin.Visible=false
+	openMenu()
+	licChip.Text = isAdmin and "● ADMIN ACCESS" or ("● licensed · "..(Lic.key and string.sub(Lic.key,1,8).."…" or ""))
 	licChip.TextColor3 = isAdmin and C.gold or C.ok
 	if P.Settings.LicInfo then P.Settings.LicInfo.Text = "key: "..(Lic.key or "—") end
 	if isAdmin then
-		adminTab.Visible = true
-		pcall(loadStats)
-		pcall(loadList)
+		adminTab.Visible=true
+		pcall(loadStats); pcall(loadList)
 	end
-	fstatus.Text = msg or "ready"
+	fstatus.Text = "● "..(msg or "ready")
 end
 
 local function tryActivate()
-	local key = keyBox.Text
-	if not key or #key < 6 then
-		lstatus.TextColor3 = C.bad
-		lstatus.Text = "Enter a valid key first."
-		return
+	local key=keyBox.Text
+	if not key or #key<6 then
+		lstatus.TextColor3=C.bad; lstatus.Text="Enter a valid key first."; return
 	end
-	if key == ADMIN_KEY then
-		Lic.key = key; Lic.status = "valid"; Lic.lastOk = os.time()
-		isAdmin = true
-		saveState()
-		lstatus.TextColor3 = C.gold
-		lstatus.Text = "Admin access granted."
+	if key==ADMIN_KEY then
+		Lic.key=key; Lic.status="valid"; Lic.lastOk=os.time(); isAdmin=true; saveState()
+		lstatus.TextColor3=C.gold; lstatus.Text="Admin access granted."
 		onLicensed("admin")
 		return
 	end
-	lstatus.TextColor3 = C.sub
-	lstatus.Text = "Verifying…"
-	activateBtn.Text = "…"
-	local ok,msg = verify(key, false)
-	activateBtn.Text = "ACTIVATE"
-	if ok then
-		lstatus.TextColor3 = C.ok
-		lstatus.Text = msg
-		onLicensed(msg)
-	else
-		lstatus.TextColor3 = C.bad
-		lstatus.Text = msg
-	end
+	lstatus.TextColor3=C.sub; lstatus.Text="Verifying…"; activateBtn.Text="…"
+	local ok,msg=verify(key,false)
+	activateBtn.Text="A C T I V A T E"
+	if ok then lstatus.TextColor3=C.ok; lstatus.Text=msg; onLicensed(msg)
+	else lstatus.TextColor3=C.bad; lstatus.Text=msg end
 end
 
 activateBtn.MouseButton1Click:Connect(function() task.spawn(tryActivate) end)
 keyBox.FocusLost:Connect(function(enter) if enter then task.spawn(tryActivate) end end)
 
 task.spawn(function()
-	if Lic.key == ADMIN_KEY then
-		isAdmin = true
-		onLicensed("admin")
-		return
-	end
+	if Lic.key==ADMIN_KEY then isAdmin=true; onLicensed("admin"); return end
 	if Lic.key then
-		local ok,msg = verify(Lic.key, true)
+		local ok,msg=verify(Lic.key,true)
 		if ok then onLicensed("restored") else
-			win.Visible=false
-			lwin.Visible=true
-			lstatus.TextColor3 = C.bad
-			lstatus.Text = msg
-			keyBox.Text = Lic.key
+			win.Visible=false; lwin.Visible=true
+			lstatus.TextColor3=C.bad; lstatus.Text=msg; keyBox.Text=Lic.key
 		end
 	else
-		win.Visible=false
-		lwin.Visible=true
-		lstatus.Text = "Enter your license key to start."
+		win.Visible=false; lwin.Visible=true
+		lstatus.Text="Enter your license key to start."
 	end
 end)
 
