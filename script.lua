@@ -1,5 +1,5 @@
 --===================================================================
---  TOP STORE V3 · VENICE  |  NEON EDITION
+--  TOP STORE V3 · VENICE  |  NEON EDITION + SILENT AIM
 --  Place: ARABSPIN (88333682244532)  ·  Base: https://top-store-1.ai.studio
 --===================================================================
 local Players      = game:GetService("Players")
@@ -67,7 +67,7 @@ local LICENSE = {
 	Admin   = "/api/licenses/admin",
 	Beat    = "/api/licenses/heartbeat",
 	Product = "top-store-v3",
-	Version = "3.3.0",
+	Version = "3.4.0",
 	Grace   = 12 * 60 * 60,
 	StorePage = "https://top-store-1.ai.studio/licenses",
 }
@@ -86,6 +86,8 @@ local Config = {
 	Aim=false, Mode="Hold", Method="Auto", FOV=150, Speed=20, Sens=1,
 	Part="Head", TeamCheck=true, WallCheck=false, NPCAim=true, Pred=0.10,
 	Circle=true, MaxDist=900, ForceLock=true, Gain=0.55,
+	Silent=false, SilentKey={t="Key",v=Enum.KeyCode.Q}, SilentMode="Hold",
+	SilentFOV=180, SilentPart="Head", SilentPred=0.12, SilentVis=false, SilentMouse=true, SilentNPC=true,
 	ESPPlayers=false, ESPNPCs=false, Box=true, Name=true, HP=true, Dist=true, Glow=true,
 	Speed=16, SpeedOn=false, JumpPower=50, InfJump=false, Fly=false, NoClip=false, AntiAFK=true,
 }
@@ -98,6 +100,7 @@ local function bindName(b) if b.t=="Mouse" then return ({[Enum.UserInputType.Mou
 local function matches(i,b) if b.t=="Key" then return i.KeyCode==b.v end return i.UserInputType==b.v end
 
 local running, licensed, isAdmin, aimHeld = true, false, false, false
+local silentHeld = false
 local startFly, stopFly, unload
 
 --===================== ملفات ========================================
@@ -380,7 +383,7 @@ inst("UICorner",{CornerRadius=UDim.new(0,20)},shadow)
 
 local win = inst("Frame",{Size=UDim2.fromOffset(W,H),Position=UDim2.new(0.5,0,0.5,0),AnchorPoint=Vector2.new(0.5,0.5),BackgroundColor3=C.bg,BorderSizePixel=0,Visible=false,Parent=gui})
 inst("UICorner",{CornerRadius=UDim.new(0,18)},win)
-local wstroke = inst("UIStroke",{Color=C.line,Thickness=1},win)
+inst("UIStroke",{Color=C.line,Thickness=1},win)
 local wscale = inst("UIScale",{Scale=0.94},win)
 
 local top = inst("Frame",{Size=UDim2.new(1,0,0,66),BackgroundColor3=C.panel,BorderSizePixel=0,Parent=win})
@@ -563,6 +566,7 @@ end
 
 --===================== التابات ======================================
 addTab("Aim","◎","AIM")
+addTab("Silent","⌖","SILENT")
 addTab("ESP","◈","ESP")
 addTab("Player","✦","PLAYER")
 addTab("TP","➤","TELEPORT")
@@ -579,7 +583,7 @@ dropdown(P.Aim,"Activation",{"Hold","Toggle","Always"},"Hold",function(v) Config
 dropdown(P.Aim,"Method",{"Auto","Camera","Mouse"},"Auto",function(v) Config.Method=v end)
 dropdown(P.Aim,"Target Part",{"Head","HumanoidRootPart","UpperTorso"},"Head",function(v) Config.Part=v end)
 section(P.Aim,"Tracking")
-toggle(P.Aim,"Force Mouse Lock (تتبّع)",true,function(v) Config.ForceLock=v end)
+toggle(P.Aim,"Force Mouse Lock",true,function(v) Config.ForceLock=v end)
 slider(P.Aim,"Track Gain",0.1,1.5,0.55,2,function(v) Config.Gain=v end)
 slider(P.Aim,"Prediction",0,0.4,0.10,2,function(v) Config.Pred=v end)
 slider(P.Aim,"Follow Speed",2,60,20,0,function(v) Config.Speed=v end)
@@ -594,6 +598,23 @@ toggle(P.Aim,"Aim at NPCs",true,function(v) Config.NPCAim=v end)
 section(P.Aim,"Status")
 local status=inst("TextLabel",{Size=UDim2.new(1,0,0,30),BackgroundColor3=C.panel,BorderSizePixel=0,Font=Enum.Font.Code,TextSize=12,TextColor3=C.sub,Text="Target: —",Parent=P.Aim})
 inst("UICorner",{CornerRadius=UDim.new(0,9)},status)
+
+section(P.Silent,"Silent Aim")
+inst("TextLabel",{Size=UDim2.new(1,0,0,32),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=11,TextColor3=C.sub,TextWrapped=true,Text="الطلقة تروح للهدف بدون ما تتحرك الكاميرا أو النيشان.",Parent=P.Silent})
+toggle(P.Silent,"Enable Silent Aim",false,function(v) Config.Silent=v end)
+keybind(P.Silent,"Silent Key",Config.SilentKey,function(b) Config.SilentKey=b end)
+dropdown(P.Silent,"Activation",{"Hold","Toggle","Always"},"Hold",function(v) Config.SilentMode=v end)
+dropdown(P.Silent,"Target Part",{"Head","HumanoidRootPart","UpperTorso"},"Head",function(v) Config.SilentPart=v end)
+section(P.Silent,"Tuning")
+slider(P.Silent,"FOV Radius",20,600,180,0,function(v) Config.SilentFOV=v end)
+slider(P.Silent,"Prediction",0,0.4,0.12,2,function(v) Config.SilentPred=v end)
+section(P.Silent,"Spoof")
+toggle(P.Silent,"Spoof Mouse.Hit / Target",true,function(v) Config.SilentMouse=v end)
+toggle(P.Silent,"Visibility Check",false,function(v) Config.SilentVis=v end)
+toggle(P.Silent,"Target NPCs",true,function(v) Config.SilentNPC=v end)
+section(P.Silent,"Status")
+local sstatus=inst("TextLabel",{Size=UDim2.new(1,0,0,30),BackgroundColor3=C.panel,BorderSizePixel=0,Font=Enum.Font.Code,TextSize=12,TextColor3=C.sub,Text="Silent: —",Parent=P.Silent})
+inst("UICorner",{CornerRadius=UDim.new(0,9)},sstatus)
 
 section(P.ESP,"ESP")
 toggle(P.ESP,"Players",false,function(v) Config.ESPPlayers=v; refreshAllESP() end)
@@ -633,7 +654,7 @@ slider(P.World,"Time of Day",0,24,14,0,function(v) Lighting.ClockTime=v end)
 button(P.World,"Remove Fog",function() Lighting.FogEnd=1e5; Lighting.FogStart=0 end)
 
 section(P.Console,"Commands")
-inst("TextLabel",{Size=UDim2.new(1,0,0,34),BackgroundTransparency=1,Font=Enum.Font.Code,TextSize=11,TextColor3=C.sub,TextWrapped=true,Text="speed 60 · jump 120 · fly · noclip · esp on · aim on · tp spawn · tp mouse · bright · respawn · rejoin · unload",Parent=P.Console})
+inst("TextLabel",{Size=UDim2.new(1,0,0,34),BackgroundTransparency=1,Font=Enum.Font.Code,TextSize=11,TextColor3=C.sub,TextWrapped=true,Text="speed 60 · jump 120 · fly · noclip · esp on · aim on · silent on · tp spawn · tp mouse · bright · respawn · rejoin · unload",Parent=P.Console})
 local cmdBox = textbox(P.Console,"type a command…",function(txt) runCommand(txt) end)
 local logLabel = inst("TextLabel",{Size=UDim2.new(1,0,0,120),BackgroundTransparency=1,Font=Enum.Font.Code,TextSize=11,TextColor3=C.accent2,TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left,Text="",Parent=P.Console})
 
@@ -797,12 +818,16 @@ end)
 
 switch("Aim")
 
---===================== FOV ==========================================
-local circle
+--===================== دوائر ========================================
+local circle, sCircle
 pcall(function()
 	circle=Drawing.new("Circle")
 	circle.Thickness=1.6; circle.NumSides=90; circle.Filled=false
 	circle.Color=C.accent; circle.Transparency=0.85; circle.Visible=false
+
+	sCircle=Drawing.new("Circle")
+	sCircle.Thickness=1.4; sCircle.NumSides=90; sCircle.Filled=false
+	sCircle.Color=C.accent2; sCircle.Transparency=0.85; sCircle.Visible=false
 end)
 
 --===================== ESP ==========================================
@@ -892,8 +917,8 @@ RunService:BindToRenderStep(espBind, Enum.RenderPriority.Camera.Value + 2, funct
 					d.hpBack.Visible=Config.HP
 					local pct=math.clamp(hum.Health/math.max(hum.MaxHealth,1),0,1)
 					d.hp.Visible=Config.HP
-					d.hp.Size=UDim2.new(0,3,pct,0)
-					d.hp.Position=UDim2.new(0,-5,1-pct,0)
+					d.hp.Size=UDim.new(0,3,pct,0)
+					d.hp.Position=UDim.new(0,-5,1-pct,0)
 					d.hp.BackgroundColor3=Color3.fromRGB(255*(1-pct),220*pct,70)
 					if my then
 						d.ds.Visible=Config.Dist
@@ -918,11 +943,10 @@ Players.PlayerAdded:Connect(function(p)
 	p.CharacterAdded:Connect(function(c) task.wait(0.8); if Config.ESPPlayers then createESP(c,true) end end)
 end)
 
---===================== AIM (تتبّع كامل) =============================
+--===================== AIM ==========================================
 local locked, lockUntil = nil, 0
 local lockHeld = false
-
-local function partOf(m) return m:FindFirstChild(Config.Part) or m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart end
+local function partOf(m, key) return m:FindFirstChild(key or Config.Part) or m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart end
 
 local function ensureLock()
 	if not Config.ForceLock then return end
@@ -940,7 +964,7 @@ local function releaseLock()
 	end
 end
 
-local function candidates()
+local function candidates(includeNPC)
 	local l={}
 	for _,p in ipairs(Players:GetPlayers()) do
 		if p~=LP and p.Character then
@@ -948,7 +972,7 @@ local function candidates()
 			if h and h.Health>0 and (not Config.TeamCheck or p.Team~=LP.Team) then table.insert(l,p.Character) end
 		end
 	end
-	if Config.NPCAim then
+	if includeNPC then
 		for _,m in ipairs(workspace:GetDescendants()) do
 			if m:IsA("Model") then
 				local h=m:FindFirstChildOfClass("Humanoid")
@@ -965,11 +989,35 @@ local function screenOf(part, cam, ctr)
 	return (Vector2.new(sp.X,sp.Y)-ctr).Magnitude
 end
 
-local function bestTarget()
+local function visible(part, model)
+	local cam=workspace.CurrentCamera
+	local rp=RaycastParams.new()
+	rp.FilterDescendantsInstances={getChar(), model}
+	rp.FilterType=Enum.RaycastFilterType.Exclude
+	return workspace:Raycast(cam.CFrame.Position, part.Position-cam.CFrame.Position, rp)==nil
+end
+
+local function bestTarget(fov, partKey, includeNPC, visCheck, maxDist)
 	local cam=workspace.CurrentCamera; if not cam then return end
 	local ctr=Vector2.new(cam.ViewportSize.X/2,cam.ViewportSize.Y/2)
 	local my=getHRP() and getHRP().Position or cam.CFrame.Position
+	local best,bd,bm
+	for _,m in ipairs(candidates(includeNPC)) do
+		local part=partOf(m, partKey)
+		if part and (part.Position-my).Magnitude<maxDist then
+			local d=screenOf(part,cam,ctr)
+			if d and d<=fov and (not bd or d<bd) then
+				if (not visCheck) or visible(part,m) then best,bd,bm=part,d,m end
+			end
+		end
+	end
+	return best, bm
+end
 
+local function bestAimTarget()
+	local cam=workspace.CurrentCamera; if not cam then return end
+	local ctr=Vector2.new(cam.ViewportSize.X/2,cam.ViewportSize.Y/2)
+	local my=getHRP() and getHRP().Position or cam.CFrame.Position
 	if locked and locked.Parent and lockUntil>os.clock() then
 		local h=locked:FindFirstChildOfClass("Humanoid")
 		local part=partOf(locked)
@@ -979,28 +1027,73 @@ local function bestTarget()
 		end
 		locked=nil
 	end
-
-	local best,bd,bm
-	for _,m in ipairs(candidates()) do
-		local part=partOf(m)
-		if part and (part.Position-my).Magnitude<Config.MaxDist then
-			local d=screenOf(part,cam,ctr)
-			if d and d<=Config.FOV and (not bd or d<bd) then
-				local ok=true
-				if Config.WallCheck then
-					local rp=RaycastParams.new()
-					rp.FilterDescendantsInstances={getChar(),m}
-					rp.FilterType=Enum.RaycastFilterType.Exclude
-					ok=workspace:Raycast(cam.CFrame.Position,part.Position-cam.CFrame.Position,rp)==nil
-				end
-				if ok then best,bd,bm=part,d,m end
-			end
-		end
-	end
-	if bm then locked, lockUntil = bm, os.clock()+3 end
-	return best
+	local part, m = bestTarget(Config.FOV, Config.Part, Config.NPCAim, Config.WallCheck, Config.MaxDist)
+	if m then locked, lockUntil = m, os.clock()+3 end
+	return part
 end
 
+--===================== SILENT AIM ===================================
+local silentTargetPart, silentTargetModel = nil, nil
+local oldIndex, hooked = nil, false
+local mouse = LP:GetMouse()
+
+local function silentActive()
+	if not (running and licensed and Config.Silent) then return false end
+	return Config.SilentMode == "Always" or silentHeld
+end
+
+local function silentCFrame()
+	if not silentTargetPart then return nil end
+	local cam=workspace.CurrentCamera
+	if not cam then return nil end
+	local pos = silentTargetPart.Position
+	if Config.SilentPred > 0 then
+		pos = pos + silentTargetPart.AssemblyLinearVelocity * Config.SilentPred
+	end
+	return CFrame.lookAt(cam.CFrame.Position, pos)
+end
+
+local function installHook()
+	if hooked or not hookmetamethod then return end
+	local ok, old = pcall(hookmetamethod, game, "__index", function(self, key)
+		if silentActive() and silentTargetPart then
+			if self == workspace.CurrentCamera and key == "CFrame" then
+				local cf = silentCFrame()
+				if cf then return cf end
+			elseif Config.SilentMouse and self == mouse then
+				if key == "Hit" then
+					local cf = silentCFrame()
+					if cf then
+						local cam=workspace.CurrentCamera
+						return cf * CFrame.new(0, 0, -(cam.CFrame.Position - silentTargetPart.Position).Magnitude)
+					end
+				elseif key == "Target" then
+					return silentTargetModel
+				elseif key == "UnitRay" then
+					local cam=workspace.CurrentCamera
+					local cf = silentCFrame()
+					if cf then return Ray.new(cam.CFrame.Position, cf.LookVector * 2000) end
+				end
+			end
+		end
+		return oldIndex(self, key)
+	end)
+	if ok then
+		oldIndex = old
+		hooked = true
+	end
+end
+
+local function removeHook()
+	if hooked and oldIndex and hookmetamethod then
+		pcall(function() hookmetamethod(game, "__index", oldIndex) end)
+		hooked = false
+	end
+end
+
+installHook()
+
+--===================== BINDS ========================================
 local aimBind="V3Aim"..tostring(math.random(1,999999))
 RunService:BindToRenderStep(aimBind, Enum.RenderPriority.Last.Value, function(dt)
 	if not running or not licensed then return end
@@ -1013,48 +1106,61 @@ RunService:BindToRenderStep(aimBind, Enum.RenderPriority.Last.Value, function(dt
 		circle.Radius=Config.FOV
 		circle.Color=C.accent
 	end
-
-	if not (Config.Aim and (Config.Mode=="Always" or aimHeld)) then
-		releaseLock()
-		return
+	if sCircle then
+		sCircle.Visible=Config.Silent and Config.SilentFOV > 0
+		sCircle.Position=Vector2.new(vp.X/2,vp.Y/2)
+		sCircle.Radius=Config.SilentFOV
+		sCircle.Color=C.accent2
 	end
 
-	local char = getChar()
-	local tool = char and char:FindFirstChildOfClass("Tool")
-	local part = bestTarget()
-
-	if not part then
-		if status then status.Text="Target: —"; status.TextColor3=C.sub end
-		fstatus.Text="● aim · no target"
-		releaseLock()
-		return
+	-- ===== Silent =====
+	if silentActive() then
+		local part, model = bestTarget(Config.SilentFOV, Config.SilentPart, Config.SilentNPC, Config.SilentVis, Config.MaxDist)
+		silentTargetPart, silentTargetModel = part, model
+		if part then
+			if sCircle then sCircle.Color=C.ok end
+			sstatus.Text = "Silent: "..(model and model.Name or "—")
+			sstatus.TextColor3 = C.ok
+		else
+			sstatus.Text = "Silent: —"
+			sstatus.TextColor3 = C.sub
+		end
+	else
+		silentTargetPart, silentTargetModel = nil, nil
+		sstatus.Text = "Silent: off"
+		sstatus.TextColor3 = C.sub
 	end
 
-	ensureLock()
-	if circle then circle.Color=C.bad end
-	if status then status.Text="Target: "..(part.Parent and part.Parent.Name or "—"); status.TextColor3=C.ok end
-	fstatus.Text="● tracking · "..(part.Parent and part.Parent.Name or "")
+	-- ===== Aimbot =====
+	if Config.Aim and (Config.Mode=="Always" or aimHeld) then
+		local part = bestAimTarget()
+		if part then
+			ensureLock()
+			if circle then circle.Color=C.bad end
+			status.Text = "Target: "..(part.Parent and part.Parent.Name or "—")
+			status.TextColor3 = C.ok
+			fstatus.Text = "● tracking · "..(part.Parent and part.Parent.Name or "")
 
-	-- الهدف بمكانه الحالي + توقع حركته
-	local pos = part.Position
-	if Config.Pred > 0 then pos = pos + part.AssemblyLinearVelocity * Config.Pred end
+			local pos = part.Position
+			if Config.Pred > 0 then pos = pos + part.AssemblyLinearVelocity * Config.Pred end
 
-	-- 1) دفع الماوس (يتغلّب على كاميرا اللعبة ويلحقه أثناء الحركة)
-	local sp = cam:WorldToViewportPoint(pos)
-	if mousemoverel and sp.Z > 0 then
-		local dx = sp.X - vp.X/2
-		local dy = sp.Y - vp.Y/2
-		dx = math.clamp(dx, -260, 260)
-		dy = math.clamp(dy, -260, 260)
-		local gain = Config.Gain * Config.Sens * (tool and 1.15 or 1)
-		mousemoverel(dx * gain, dy * gain)
-	end
-
-	-- 2) كتابة الكاميرا كتأكيد (آخر أولوية، بعد كل سكربتات اللعبة)
-	if Config.Method ~= "Mouse" then
-		local goal = CFrame.lookAt(cam.CFrame.Position, pos)
-		local speed = Config.Speed * (tool and 1.3 or 1)
-		cam.CFrame = cam.CFrame:Lerp(goal, math.clamp(1 - math.exp(-speed * dt), 0, 1))
+			local sp = cam:WorldToViewportPoint(pos)
+			if mousemoverel and sp.Z > 0 then
+				local dx = math.clamp(sp.X - vp.X/2, -260, 260)
+				local dy = math.clamp(sp.Y - vp.Y/2, -260, 260)
+				local tool = getChar() and getChar():FindFirstChildOfClass("Tool")
+				mousemoverel(dx * Config.Gain * Config.Sens * (tool and 1.15 or 1), dy * Config.Gain * Config.Sens * (tool and 1.15 or 1))
+			end
+			if Config.Method ~= "Mouse" then
+				local goal = CFrame.lookAt(cam.CFrame.Position, pos)
+				cam.CFrame = cam.CFrame:Lerp(goal, math.clamp(1 - math.exp(-Config.Speed*dt), 0, 1))
+			end
+		else
+			status.Text="Target: —"; status.TextColor3=C.sub
+			fstatus.Text="● aim · no target"
+		end
+	else
+		if not Config.Silent or not silentActive() then releaseLock() end
 	end
 end)
 
@@ -1105,6 +1211,7 @@ function runCommand(raw)
 	elseif cmd=="noclip" then Config.NoClip=not Config.NoClip; say("noclip "..tostring(Config.NoClip))
 	elseif cmd=="esp" then Config.ESPPlayers=(arg=="on"); Config.ESPNPCs=(arg=="on"); refreshAllESP(); say("esp "..arg)
 	elseif cmd=="aim" then Config.Aim=(arg=="on"); say("aim "..arg)
+	elseif cmd=="silent" then Config.Silent=(arg=="on"); say("silent "..arg)
 	elseif cmd=="bright" then Lighting.Brightness=3; Lighting.ClockTime=14; Lighting.FogEnd=1e5; say("bright")
 	elseif cmd=="respawn" then local h=getHum(); if h then h.Health=0 end; say("respawn")
 	elseif cmd=="rejoin" then TS:Teleport(PLACE_ID)
@@ -1153,9 +1260,13 @@ UIS.InputBegan:Connect(function(i,gp)
 	if licensed and matches(i,Config.AimKey) then
 		if Config.Mode=="Toggle" then aimHeld=not aimHeld else aimHeld=true end
 	end
+	if licensed and matches(i,Config.SilentKey) then
+		if Config.SilentMode=="Toggle" then silentHeld=not silentHeld else silentHeld=true end
+	end
 end)
 UIS.InputEnded:Connect(function(i)
 	if matches(i,Config.AimKey) and Config.Mode=="Hold" then aimHeld=false end
+	if matches(i,Config.SilentKey) and Config.SilentMode=="Hold" then silentHeld=false end
 end)
 UIS.JumpRequest:Connect(function()
 	if Config.InfJump then local h=getHum(); if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end end
@@ -1222,7 +1333,9 @@ function unload()
 	running=false
 	pcall(function() RunService:UnbindFromRenderStep(aimBind) end)
 	pcall(function() RunService:UnbindFromRenderStep(espBind) end)
+	removeHook()
 	if circle then pcall(function() circle:Remove() end) end
+	if sCircle then pcall(function() sCircle:Remove() end) end
 	clearESP()
 	releaseLock()
 	pcall(function() gui:Destroy() end)
