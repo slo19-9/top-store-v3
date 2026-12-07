@@ -67,7 +67,7 @@ local LICENSE = {
 	Admin   = "/api/licenses/admin",
 	Beat    = "/api/licenses/heartbeat",
 	Product = "top-store-v3",
-	Version = "3.5.0",
+	Version = "3.6.0",
 	Grace   = 12 * 60 * 60,
 	StorePage = "https://top-store-1.ai.studio/licenses",
 }
@@ -86,10 +86,10 @@ local Config = {
 	Aim=false, Mode="Hold", Method="Auto", FOV=150, Speed=20, Sens=1,
 	Part="Head", TeamCheck=true, WallCheck=false, NPCAim=true, Pred=0.10,
 	Circle=true, MaxDist=900, ForceLock=true, Gain=0.55,
-	Silent=false, SilentKey={t="Key",v=Enum.KeyCode.Q}, SilentMode="Hold",
+	Silent=false, SilentKey={t="Key",v=Enum.KeyCode.Q}, SilentMode="Always",
 	SilentFOV=180, SilentPart="Head", SilentPred=0.12, SilentVis=false,
 	SilentMouse=true, SilentMousePos=true, SilentNPC=true, SilentCircle=true,
-	SilentAuto=false, SilentToolOnly=true, SilentAutoDelay=0.14,
+	SilentOnFire=true, SilentAuto=false, SilentToolOnly=true, SilentAutoDelay=0.14,
 	ESPPlayers=false, ESPNPCs=false, Box=true, Name=true, HP=true, Dist=true, Glow=true,
 	Speed=16, SpeedOn=false, JumpPower=50, InfJump=false, Fly=false, NoClip=false, AntiAFK=true,
 }
@@ -102,7 +102,7 @@ local function bindName(b) if b.t=="Mouse" then return ({[Enum.UserInputType.Mou
 local function matches(i,b) if b.t=="Key" then return i.KeyCode==b.v end return i.UserInputType==b.v end
 
 local running, licensed, isAdmin, aimHeld = true, false, false, false
-local silentHeld = false
+local silentHeld, mouseDown = false, false
 local startFly, stopFly, unload
 
 --===================== ملفات ========================================
@@ -604,11 +604,12 @@ inst("UICorner",{CornerRadius=UDim.new(0,9)},status)
 section(P.Silent,"Silent Aim")
 inst("TextLabel",{Size=UDim2.new(1,0,0,32),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=11,TextColor3=C.sub,TextWrapped=true,Text="الطلقة تروح للهدف بدون تحريك الكاميرا ولا النيشان.",Parent=P.Silent})
 toggle(P.Silent,"Enable Silent Aim",false,function(v) Config.Silent=v end)
+dropdown(P.Silent,"Activation",{"Always","Hold","Toggle"},"Always",function(v) Config.SilentMode=v end)
+toggle(P.Silent,"Silent On Shoot (LMB)",true,function(v) Config.SilentOnFire=v end)
 keybind(P.Silent,"Silent Key",Config.SilentKey,function(b) Config.SilentKey=b end)
-dropdown(P.Silent,"Activation",{"Hold","Toggle","Always"},"Hold",function(v) Config.SilentMode=v end)
 dropdown(P.Silent,"Target Part",{"Head","HumanoidRootPart","UpperTorso"},"Head",function(v) Config.SilentPart=v end)
 section(P.Silent,"Tuning")
-slider(P.Silent,"FOV Radius",20,600,180,0,function(v) Config.SilentFOV=v end)
+slider(P.Silent,"FOV Radius",20,900,180,0,function(v) Config.SilentFOV=v end)
 slider(P.Silent,"Prediction",0,0.4,0.12,2,function(v) Config.SilentPred=v end)
 section(P.Silent,"Spoof")
 toggle(P.Silent,"Spoof Mouse.Hit / Target / UnitRay",true,function(v) Config.SilentMouse=v end)
@@ -838,6 +839,44 @@ pcall(function()
 	sCircle.Color=C.accent2; sCircle.Transparency=0.85; sCircle.Visible=false
 end)
 
+--===================== كاش الموديلات ================================
+local npcCache = {}
+local function rebuildNPCs()
+	local list = {}
+	for _,m in ipairs(workspace:GetDescendants()) do
+		if m:IsA("Model") then
+			local h = m:FindFirstChildOfClass("Humanoid")
+			if h and h.Health > 0 and not Players:GetPlayerFromCharacter(m) then
+				table.insert(list, m)
+			end
+		end
+	end
+	npcCache = list
+end
+task.spawn(function()
+	while running do
+		task.wait(0.5)
+		pcall(rebuildNPCs)
+	end
+end)
+
+local function candidates(includeNPC)
+	local l={}
+	for _,p in ipairs(Players:GetPlayers()) do
+		if p~=LP and p.Character then
+			local h=p.Character:FindFirstChildOfClass("Humanoid")
+			if h and h.Health>0 and (not Config.TeamCheck or p.Team~=LP.Team) then table.insert(l,p.Character) end
+		end
+	end
+	if includeNPC then
+		for _,m in ipairs(npcCache) do
+			local h=m:FindFirstChildOfClass("Humanoid")
+			if h and h.Health>0 and m.Parent then table.insert(l,m) end
+		end
+	end
+	return l
+end
+
 --===================== ESP ==========================================
 local bills={}
 local function removeESP(ch)
@@ -879,11 +918,9 @@ function refreshAllESP()
 		end
 	end
 	if Config.ESPNPCs then
-		for _,m in ipairs(workspace:GetDescendants()) do
-			if m:IsA("Model") then
-				local h=m:FindFirstChildOfClass("Humanoid")
-				if h and h.Health>0 and not Players:GetPlayerFromCharacter(m) then createESP(m,false) end
-			end
+		for _,m in ipairs(npcCache) do
+			local h=m:FindFirstChildOfClass("Humanoid")
+			if h and h.Health>0 then createESP(m,false) end
 		end
 	end
 end
@@ -891,30 +928,45 @@ end
 local espBind="V3ESP"..tostring(math.random(1,999999))
 RunService:BindToRenderStep(espBind, Enum.RenderPriority.Camera.Value + 2, function()
 	if not running or not licensed then return end
+	if not (Config.ESPPlayers or Config.ESPNPCs) then
+		if next(bills) then clearESP() end
+		return
+	end
 	local cam=workspace.CurrentCamera; if not cam then return end
-	if Config.ESPPlayers or Config.ESPNPCs then
-		if Config.ESPPlayers then
-			for _,p in ipairs(Players:GetPlayers()) do
-				if p~=LP and p.Character and not bills[p.Character] then createESP(p.Character,true) end
+	local vp=cam.ViewportSize
+
+	if Config.ESPPlayers then
+		for _,p in ipairs(Players:GetPlayers()) do
+			if p~=LP and p.Character and not bills[p.Character] then createESP(p.Character,true) end
+		end
+	end
+	if Config.ESPNPCs then
+		for _,m in ipairs(npcCache) do
+			if not bills[m] then
+				local h=m:FindFirstChildOfClass("Humanoid")
+				if h and h.Health>0 then createESP(m,false) end
 			end
 		end
-		if Config.ESPNPCs then
-			for _,m in ipairs(workspace:GetDescendants()) do
-				if m:IsA("Model") then
-					local h=m:FindFirstChildOfClass("Humanoid")
-					if h and h.Health>0 and not Players:GetPlayerFromCharacter(m) and not bills[m] then createESP(m,false) end
-				end
-			end
-		end
-		local my=getHRP()
-		for ch,d in pairs(bills) do
-			local head=ch:FindFirstChild("Head") or ch.PrimaryPart
-			local root=ch:FindFirstChild("HumanoidRootPart") or ch.PrimaryPart
-			local hum=ch:FindFirstChildOfClass("Humanoid")
-			if ch.Parent and head and root and hum and hum.Health > 0 then
+	end
+
+	local my=getHRP()
+	local myPos = my and my.Position or Vector3.zero
+
+	for ch,d in pairs(bills) do
+		local head=ch:FindFirstChild("Head") or ch.PrimaryPart
+		local root=ch:FindFirstChild("HumanoidRootPart") or ch.PrimaryPart
+		local hum=ch:FindFirstChildOfClass("Humanoid")
+		if not (ch.Parent and head and root and hum and hum.Health > 0) then
+			removeESP(ch)
+		else
+			local dist = (root.Position - myPos).Magnitude
+			if dist > 400 then
+				d.frame.Visible = false
+			else
 				local hs,onH=cam:WorldToViewportPoint(head.Position+Vector3.new(0,0.6,0))
 				local fs,onF=cam:WorldToViewportPoint(root.Position-Vector3.new(0,2.7,0))
-				if onH and onF and hs.Z>0 and fs.Z>0 then
+				if onH and onF and hs.Z>0 and fs.Z>0
+					and hs.X > -80 and hs.X < vp.X + 80 and hs.Y > -80 and hs.Y < vp.Y + 80 then
 					local hgt=math.max(fs.Y-hs.Y,8)
 					local wid=hgt*0.44
 					d.frame.Visible=true
@@ -928,20 +980,16 @@ RunService:BindToRenderStep(espBind, Enum.RenderPriority.Camera.Value + 2, funct
 					d.hp.Size=UDim.new(0,3,pct,0)
 					d.hp.Position=UDim.new(0,-5,1-pct,0)
 					d.hp.BackgroundColor3=Color3.fromRGB(255*(1-pct),220*pct,70)
-					if my then
-						d.ds.Visible=Config.Dist
-						d.ds.Text=string.format("%d m",(root.Position-my.Position).Magnitude)
-					end
+					d.ds.Visible=Config.Dist
+					d.ds.Text=string.format("%d m",dist)
 					local hl=ch:FindFirstChild("VESP")
 					if hl then hl.Enabled=Config.Glow end
 				else
 					d.frame.Visible=false
 				end
-			else
-				removeESP(ch)
 			end
 		end
-	elseif next(bills) then clearESP() end
+	end
 end)
 
 for _,p in ipairs(Players:GetPlayers()) do
@@ -972,25 +1020,6 @@ local function releaseLock()
 	end
 end
 
-local function candidates(includeNPC)
-	local l={}
-	for _,p in ipairs(Players:GetPlayers()) do
-		if p~=LP and p.Character then
-			local h=p.Character:FindFirstChildOfClass("Humanoid")
-			if h and h.Health>0 and (not Config.TeamCheck or p.Team~=LP.Team) then table.insert(l,p.Character) end
-		end
-	end
-	if includeNPC then
-		for _,m in ipairs(workspace:GetDescendants()) do
-			if m:IsA("Model") then
-				local h=m:FindFirstChildOfClass("Humanoid")
-				if h and h.Health>0 and not Players:GetPlayerFromCharacter(m) then table.insert(l,m) end
-			end
-		end
-	end
-	return l
-end
-
 local function screenOf(part, cam, ctr)
 	local sp,on=cam:WorldToViewportPoint(part.Position)
 	if not on or sp.Z<=0 then return nil end
@@ -1012,10 +1041,13 @@ local function bestTarget(fov, partKey, includeNPC, visCheck, maxDist)
 	local best,bd,bm
 	for _,m in ipairs(candidates(includeNPC)) do
 		local part=partOf(m, partKey)
-		if part and (part.Position-my).Magnitude<maxDist then
-			local d=screenOf(part,cam,ctr)
-			if d and d<=fov and (not bd or d<bd) then
-				if (not visCheck) or visible(part,m) then best,bd,bm=part,d,m end
+		if part then
+			local dist=(part.Position-my).Magnitude
+			if dist<maxDist then
+				local d=screenOf(part,cam,ctr)
+				if d and d<=fov and (not bd or d<bd) then
+					if (not visCheck) or visible(part,m) then best,bd,bm=part,d,m end
+				end
 			end
 		end
 	end
@@ -1049,7 +1081,9 @@ local realGetMouseLocation = UIS.GetMouseLocation
 local function silentActive()
 	if not (running and licensed and Config.Silent) then return false end
 	if Config.SilentToolOnly and not (getChar() and getChar():FindFirstChildOfClass("Tool")) then return false end
-	return Config.SilentMode == "Always" or silentHeld
+	if Config.SilentMode == "Always" then return true end
+	if Config.SilentMode == "Toggle" then return silentHeld end
+	return silentHeld or (Config.SilentOnFire and mouseDown)
 end
 
 local function silentCFrame()
@@ -1301,10 +1335,12 @@ UIS.InputBegan:Connect(function(i,gp)
 	if licensed and matches(i,Config.SilentKey) then
 		if Config.SilentMode=="Toggle" then silentHeld=not silentHeld else silentHeld=true end
 	end
+	if i.UserInputType==Enum.UserInputType.MouseButton1 then mouseDown=true end
 end)
 UIS.InputEnded:Connect(function(i)
 	if matches(i,Config.AimKey) and Config.Mode=="Hold" then aimHeld=false end
 	if matches(i,Config.SilentKey) and Config.SilentMode=="Hold" then silentHeld=false end
+	if i.UserInputType==Enum.UserInputType.MouseButton1 then mouseDown=false end
 end)
 UIS.JumpRequest:Connect(function()
 	if Config.InfJump then local h=getHum(); if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end end
